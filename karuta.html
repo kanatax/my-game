@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小倉百人一首 クイズ道場</title>
+  <style>
+    :root {
+      --bg-deep: #0b1120;
+      --bg-indigo: #16213e;
+      --bg-card: #13203b;
+      --bg-card-sub: #0e172a;
+      --gold: #d4af37;
+      --gold-light: #f6d876;
+      --gold-glow: rgba(246, 216, 118, 0.45);
+      --vermilion: #e14949;
+      --vermilion-soft: rgba(225, 73, 73, 0.2);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.2);
+      --text-main: #f8fafc;
+      --text-muted: #9aa7bd;
+      --border: rgba(212, 175, 55, 0.35);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: radial-gradient(circle at top, #1e315c 0%, #0b1120 60%, #070b14 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.6;
+      padding-bottom: 48px;
+      overflow-x: hidden;
+      transition: background 0.4s ease;
+    }
+
+    body.fever-mode {
+      background: radial-gradient(circle at top, #4a3511 0%, #1e293b 55%, #090d16 100%);
+    }
+
+    /* 桜吹雪キャンバス */
+    #sakuraCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 80;
+    }
+
+    /* スタンプ演出 */
+    .stamp-overlay {
+      position: fixed;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.4) rotate(-12deg);
+      z-index: 90;
+      pointer-events: none;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-weight: 900;
+      font-size: clamp(2.2rem, 8vw, 4rem);
+      padding: 10px 26px;
+      border-radius: 16px;
+      border: 5px solid currentColor;
+      background: rgba(11, 17, 32, 0.88);
+      opacity: 0;
+      white-space: nowrap;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    .stamp-overlay.show-ok {
+      color: var(--gold-light);
+      animation: stampPop 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    .stamp-overlay.show-ng {
+      color: var(--vermilion);
+      animation: stampPopNg 0.9s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    @keyframes stampPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-14deg); }
+      22% { opacity: 1; transform: translate(-50%, -50%) scale(1.12) rotate(-6deg); }
+      40% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-6deg); }
+      75% { opacity: 1; transform: translate(-50%, -54%) scale(1) rotate(-6deg); }
+      100% { opacity: 0; transform: translate(-50%, -62%) scale(1.08) rotate(-4deg); }
+    }
+
+    @keyframes stampPopNg {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(12deg); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(6deg); }
+      65% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(6deg); }
+      100% { opacity: 0; transform: translate(-50%, -44%) scale(0.95) rotate(8deg); }
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .shake {
+      animation: shakeCard 0.38s ease;
+    }
+
+    /* ヘッダー */
+    header {
+      background: rgba(11, 17, 32, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .brand-title {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      letter-spacing: 0.04em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: var(--bg-indigo);
+      color: var(--text-main);
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #23335a;
+      border-color: var(--gold-light);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #c79a24 0%, #f6d876 100%);
+      color: #0b1120;
+      border: none;
+      font-weight: 700;
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      background: linear-gradient(135deg, #d8ab32 0%, #fce38f 100%);
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+
+    .btn-vermilion {
+      background: linear-gradient(135deg, #b83232 0%, #e14949 100%);
+      color: #ffffff;
+      border: none;
+      font-weight: 700;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    body.fever-mode .card.fever-frame {
+      border-color: var(--gold-light);
+      box-shadow: 0 0 24px rgba(246, 216, 118, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .section-title {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 1.12rem;
+      color: var(--gold-light);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .section-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-family: sans-serif;
+      font-weight: 400;
+    }
+
+    /* 10首ブロック：2行×5列（スマホ2列） */
+    .block-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .block-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .block-btn {
+      position: relative;
+      padding: 15px 8px;
+      text-align: center;
+      background: linear-gradient(180deg, #1d2d52 0%, #0f1930 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .block-btn small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--gold-light);
+      font-weight: 400;
+      margin-top: 3px;
+    }
+
+    .block-btn.cleared {
+      border-color: var(--gold-light);
+      background: linear-gradient(180deg, #2a3322 0%, #141c2c 100%);
+    }
+
+    .crown-tag {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      font-size: 0.95rem;
+    }
+
+    /* 特別コース・自由範囲 */
+    .special-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .special-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .special-btn {
+      padding: 12px 10px;
+      background: linear-gradient(180deg, #23304f 0%, #131c31 100%);
+      font-size: 0.92rem;
+    }
+
+    .custom-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.88rem;
+    }
+
+    .custom-row input[type="number"] {
+      width: 64px;
+      padding: 7px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card-sub);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      text-align: center;
+    }
+
+    .custom-row .spacer {
+      flex: 1;
+    }
+
+    /* おみくじ */
+    .omikuji-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .omikuji-card {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .omikuji-result {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(11, 17, 32, 0.78);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+    }
+
+    .omikuji-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--gold-light);
+      color: #0b1120;
+      font-weight: 700;
+      font-size: 0.84rem;
+      margin-right: 8px;
+    }
+
+    /* クイズ画面 */
+    .quiz-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .stat-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .stat-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--gold-light);
+    }
+
+    .fever-pill {
+      background: linear-gradient(135deg, #c79a24 0%, #f6d876 100%);
+      color: #0b1120;
+      border: none;
+      font-weight: 900;
+      animation: pulseFever 0.9s infinite alternate;
+    }
+
+    @keyframes pulseFever {
+      from { box-shadow: 0 0 8px rgba(246, 216, 118, 0.4); }
+      to { box-shadow: 0 0 20px rgba(246, 216, 118, 0.9); }
+    }
+
+    .question-box {
+      text-align: center;
+      padding: 26px 18px;
+    }
+
+    .question-meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .kami-text {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.65;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+    }
+
+    @media (min-width: 640px) {
+      .kami-text {
+        font-size: 1.95rem;
+      }
+    }
+
+    .choices-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .choices-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .choice-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      text-align: left;
+      padding: 15px 14px;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 2px solid rgba(154, 167, 189, 0.35);
+      color: var(--text-main);
+      font-size: 1.04rem;
+      line-height: 1.5;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: var(--gold-light);
+      background: #1d2f56;
+    }
+
+    .choice-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg-card-sub);
+      border: 1px solid var(--border);
+      color: var(--gold-light);
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .choice-text {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .choice-correct {
+      background: rgba(16, 185, 129, 0.22) !important;
+      border-color: var(--green) !important;
+    }
+
+    .choice-wrong {
+      background: rgba(225, 73, 73, 0.25) !important;
+      border-color: var(--vermilion) !important;
+    }
+
+    /* 解説パネル */
+    .explain-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .result-badge {
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .badge-ok {
+      background: var(--green);
+      color: #053b29;
+    }
+
+    .badge-ng {
+      background: var(--vermilion);
+      color: #ffffff;
+    }
+
+    .explain-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .explain-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .explain-box {
+      background: var(--bg-card-sub);
+      border: 1px solid rgba(154, 167, 189, 0.22);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .explain-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .explain-verse {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 1.06rem;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .hl-red {
+      color: #fca5a5;
+      background: var(--vermilion-soft);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .hl-green {
+      color: #6ee7b7;
+      background: var(--green-soft);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .sns-box {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.14) 0%, rgba(225, 73, 73, 0.12) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+    }
+
+    .sns-label {
+      font-size: 0.78rem;
+      color: var(--gold-light);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .rival-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .explain-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* リザルト画面 */
+    .result-box {
+      text-align: center;
+      padding: 30px 18px;
+    }
+
+    .rank-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 2.6rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #c79a24 0%, #f6d876 100%);
+      color: #0b1120;
+      margin: 10px auto 12px;
+      box-shadow: 0 0 24px var(--gold-glow);
+    }
+
+    .title-banner {
+      display: inline-block;
+      padding: 5px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--gold-light);
+      background: rgba(246, 216, 118, 0.14);
+      color: var(--gold-light);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-width: 520px;
+      margin: 14px auto;
+    }
+
+    .result-stat-item {
+      background: var(--bg-card-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 8px;
+    }
+
+    .result-stat-val {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    .result-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* 虎の巻モーダル */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 16, 0.85);
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-content {
+      background: var(--bg-card);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 940px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 13px 16px;
+      background: rgba(11, 17, 32, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-tools {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(154, 167, 189, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-search {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card-sub);
+      color: var(--text-main);
+      font-size: 0.94rem;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .filter-btn.active {
+      background: var(--gold-light);
+      color: #0b1120;
+      border-color: var(--gold-light);
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      padding: 10px 16px;
+      flex: 1;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid rgba(154, 167, 189, 0.18);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--gold-light);
+      font-weight: 700;
+      white-space: nowrap;
+      position: sticky;
+      top: -10px;
+      background: var(--bg-card);
+    }
+
+    .no-col {
+      white-space: nowrap;
+      color: var(--gold-light);
+      font-weight: 700;
+    }
+
+    .kimari-col {
+      white-space: nowrap;
+      color: #fca5a5;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sakuraCanvas"></canvas>
+  <div id="stampOverlay" class="stamp-overlay"></div>
+
+  <!-- ヘッダー -->
+  <header>
+    <div class="header-inner">
+      <div class="brand" id="brandHome">
+        <span style="font-size: 1.35rem;">🎴</span>
+        <span class="brand-title">小倉百人一首 クイズ道場</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btnToggleSound">🔊 音ON</button>
+        <button type="button" id="btnOpenModal">📜 虎の巻 (H)</button>
+        <button type="button" id="btnHeaderHome">トップ</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- スタート画面 -->
+    <section id="screenHome">
+      <!-- 1. 10首ブロック（2行×5列） -->
+      <div class="card">
+        <div class="section-title">
+          <span>10首ずつ攻略（1〜100番）</span>
+          <span class="section-sub" id="bestScoreLabel">最高スコア: 0</span>
+        </div>
+        <div class="block-grid" id="blockGrid"></div>
+      </div>
+
+      <!-- 2. 特別コース・自由範囲 -->
+      <div class="card">
+        <div class="section-title">
+          <span>特別コース・自由範囲</span>
+          <span class="section-sub">決まり字別／ランダム出題</span>
+        </div>
+        <div class="special-grid">
+          <button type="button" class="special-btn" id="btnPresetLen1">一字決まり（7首）</button>
+          <button type="button" class="special-btn" id="btnPresetLen2">二字決まり（42首）</button>
+          <button type="button" class="special-btn" id="btnPresetAll10">全100首ランダム（10問）</button>
+        </div>
+        <div class="custom-row">
+          <span>範囲：</span>
+          <input type="number" id="customStart" min="1" max="100" value="1" aria-label="開始番号">
+          <span>〜</span>
+          <input type="number" id="customEnd" min="1" max="100" value="30" aria-label="終了番号">
+          <span>番</span>
+          <span style="margin-left: 6px;">出題数：</span>
+          <input type="number" id="customCount" min="1" max="100" value="10" aria-label="出題数">
+          <span>問</span>
+          <div class="spacer"></div>
+          <button type="button" class="btn-gold" id="btnStartCustom">この範囲で開始</button>
+        </div>
+      </div>
+
+      <!-- 3. 今日の百人一首おみくじ（1日1回） -->
+      <div class="card">
+        <div class="omikuji-card">
+          <div>
+            <div class="section-title" style="margin-bottom: 4px;">
+              <span>今日の百人一首おみくじ（1日1回）</span>
+            </div>
+            <p class="section-sub">毎日1回、今日の運勢とラッキー和歌を占えます。</p>
+          </div>
+          <button type="button" class="btn-gold" id="btnOmikuji">おみくじを引く</button>
+        </div>
+        <div id="omikujiResult" class="omikuji-result hidden"></div>
+      </div>
+    </section>
+
+    <!-- クイズ画面 -->
+    <section id="screenQuiz" class="hidden">
+      <div class="quiz-topbar">
+        <span class="stat-pill" id="quizCourseLabel">1〜10番</span>
+        <div class="stat-group">
+          <span class="stat-pill fever-pill hidden" id="feverBadge">🔥 FEVER 2倍!</span>
+          <span class="stat-pill" id="quizProgress">1 / 10</span>
+          <span class="stat-pill" id="quizScore">スコア: 0</span>
+          <span class="stat-pill" id="quizCombo">連続: 0</span>
+        </div>
+      </div>
+
+      <div class="card question-box fever-frame" id="questionCard">
+        <div class="question-meta" id="questionMeta">第1問</div>
+        <div class="kami-text" id="questionKami"></div>
+      </div>
+
+      <div class="choices-grid" id="choicesGrid"></div>
+
+      <div class="card fever-frame hidden" id="explainPanel">
+        <div class="explain-header">
+          <div>
+            <span class="result-badge" id="expBadge">正解！</span>
+            <span id="expPoemMeta" style="margin-left: 10px; font-weight: 700; color: var(--gold-light);"></span>
+          </div>
+          <span id="expPointGain" style="font-size: 0.9rem; font-weight: 700; color: var(--gold-light);"></span>
+        </div>
+
+        <div class="explain-grid">
+          <div class="explain-box">
+            <div class="explain-label">上の句（赤字＝決まり字）</div>
+            <div class="explain-verse" id="expKami"></div>
+          </div>
+          <div class="explain-box">
+            <div class="explain-label">下の句 ひらがな（緑字＝ここで確定）</div>
+            <div class="explain-verse" id="expShimo"></div>
+            <div class="rival-note" id="expRivalNote"></div>
+          </div>
+        </div>
+
+        <div class="sns-box">
+          <div class="sns-label">💬 平安SNS超訳・ゴロ合わせ</div>
+          <div id="expSnsText"></div>
+        </div>
+
+        <div class="explain-actions">
+          <button type="button" class="btn-gold" id="btnNext">次へ (Enter)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- リザルト画面 -->
+    <section id="screenResult" class="hidden">
+      <div class="card result-box fever-frame">
+        <h2 class="section-title" style="justify-content: center; font-size: 1.4rem;" id="resCourseTitle">結果発表</h2>
+        <div class="rank-circle" id="resRank">S</div>
+        <div><span class="title-banner" id="resTitleBadge">永世名人級</span></div>
+
+        <div class="result-stats">
+          <div class="result-stat-item">
+            <div class="section-sub">スコア</div>
+            <div class="result-stat-val" id="resScore">0</div>
+          </div>
+          <div class="result-stat-item">
+            <div class="section-sub">正答率</div>
+            <div class="result-stat-val" id="resAccuracy">0%</div>
+          </div>
+          <div class="result-stat-item">
+            <div class="section-sub">最大コンボ</div>
+            <div class="result-stat-val" id="resMaxCombo">0</div>
+          </div>
+        </div>
+
+        <p id="resDetail" style="color: var(--text-muted); font-size: 0.94rem;"></p>
+
+        <div class="result-actions">
+          <button type="button" id="btnRetry">もう一度挑戦</button>
+          <button type="button" class="btn-gold hidden" id="btnNextBlock">次の10首へ (Enter)</button>
+          <button type="button" id="btnResultHome">トップに戻る</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 虎の巻モーダル -->
+  <div id="toranomakiModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle" style="font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; color: var(--gold-light);">📜 虎の巻（全100首一覧）</h3>
+        <button type="button" id="btnCloseModal">閉じる (Esc / H)</button>
+      </div>
+      <div class="modal-tools">
+        <input type="text" class="modal-search" id="modalSearch" placeholder="番号・作者・上の句・下の句・決まり字で検索...">
+        <div class="filter-row" id="filterRow"></div>
+      </div>
+      <div class="modal-body">
+        <table>
+          <thead>
+            <tr>
+              <th>番</th>
+              <th>決まり字</th>
+              <th>上の句（作者）</th>
+              <th>下の句（ひらがな・緑字で確定）</th>
+            </tr>
+          </thead>
+          <tbody id="modalTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // [id, poet, kami, kimariji, shimoKana, snsTweet]
+      var RAW_POEMS = [
+        [1, "天智天皇", "秋の田の かりほの庵の とまをあらみ", "あきの", "わがころもではつゆにぬれつつ", "「秋の田の小屋、雨漏りやばい！わが袖びしょ濡れ」"],
+        [2, "持統天皇", "春すぎて 夏来にけらし 白妙の", "はるす", "ころもほすてふあまのかぐやま", "「もう夏か〜。山に白い洗濯物が並んでてエモい」"],
+        [3, "柿本人麻呂", "あしびきの 山鳥の尾の しだり尾の", "あし", "ながながしよをひとりかもねむ", "「山鳥のしっぽ長すぎ！俺のひとり夜も長すぎ！」"],
+        [4, "山部赤人", "田子の浦に うちいでてみれば 白妙の", "たご", "ふじのたかねにゆきはふりつつ", "「海に出たら富士山真っ白で優勝してた」"],
+        [5, "猿丸大夫", "奥山に もみぢ踏みわけ 鳴く鹿の", "おく", "こゑきくときぞあきはかなしき", "「紅葉の中、鹿が鳴いてて秋の哀愁MAX」"],
+        [6, "中納言家持", "かささぎの 渡せる橋に おく霜の", "かさ", "しろきをみればよぞふけにける", "「橋が霜で真っ白…夜更かししすぎたな」"],
+        [7, "阿倍仲麻呂", "天の原 ふりさけみれば 春日なる", "あまの", "みかさのやまにいでしつきかも", "「海外から見る月、地元の三笠山と同じやん（ホームシック）」"],
+        [8, "喜撰法師", "わが庵は 都のたつみ しかぞ住む", "わがい", "よをうぢやまとひとはいふなり", "「山奥で快適に住んでるのに、みんな宇治山（憂い山）って言う…」"],
+        [9, "小野小町", "花の色は うつりにけりな いたづらに", "はなの", "わがみよにふるながめせしまに", "「ぼーっとして雨眺めてたら花も私の美貌も色あせた件」"],
+        [10, "蝉丸", "これやこの 行くも帰るも 別れては", "これ", "しるもしらぬもあふさかのせき", "「逢坂の関、スクランブル交差点レベルで人会いすぎ」"],
+        [11, "参議篁", "わたの原 八十島かけて 漕ぎいでぬと", "わたのはらや", "ひとにはつげよあまのつりぶね", "「今から島流しです、みんなに『漕ぎ出した』と伝えて」"],
+        [12, "僧正遍昭", "天つ風 雲の通ひ路 吹きとぢよ", "あまつ", "をとめのすがたしばしとどめむ", "「風よ、天女が帰れないよう雲のドア閉めといて！」"],
+        [13, "陽成院", "筑波嶺の 峰より落つる みなの川", "つく", "こひぞつもりてふちとなりぬる", "「ちょろちょろ流れてた恋心、いつの間にかダム級」"],
+        [14, "河原左大臣", "陸奥の しのぶもぢずり 誰ゆゑに", "みち", "みだれそめにしわれならなくに", "「俺の心がぐちゃぐちゃなの、誰のせい？お前だよ！」"],
+        [15, "光孝天皇", "君がため 春の野にいでて 若菜つむ", "きみがためは", "わがころもでにゆきはふりつつ", "「君に若菜を届けたくて、雪降る中セルフ収穫中」"],
+        [16, "中納言行平", "立ち別れ いなばの山の 峰に生ふる", "たち", "まつとしきかばいまかへりこむ", "「『待ってる』って言ってくれたら秒でUターンするよ」"],
+        [17, "在原業平朝臣", "ちはやぶる 神代もきかず 竜田川", "ちは", "からくれなゐにみづくくるとは", "「ちはやちゃん、川が真っ赤な紅葉で染まってて神レベル」"],
+        [18, "藤原敏行朝臣", "住の江の 岸による波 よるさへや", "す", "ゆめのかよひぢひとめよくらむ", "「すやすや寝て夢で会うときまで人目気にして逃げるの？」"],
+        [19, "伊勢", "難波潟 短き芦の ふしの間も", "なにはが", "あはでこのよをすぐしてよとや", "「ほんの少しの間も会えないまま一生終わるの無理！」"],
+        [20, "元良親王", "わびぬれば 今はた同じ 難波なる", "わび", "みをつくしてもあはむとぞおもふ", "「もう全部バレたし、体張ってでも会いに行くわ」"],
+        [21, "素性法師", "今来むと いひしばかりに 長月の", "いまこ", "ありあけのつきをまちいでつるかな", "「『今行く』って言ってから朝まで待たされた（既読無視）」"],
+        [22, "文屋康秀", "吹くからに 秋の草木の しをるれば", "ふ", "むべやまかぜをあらしといふらむ", "「ふぐ食べて『むべ（うめぇ）！』山風を嵐って書くダジャレ」"],
+        [23, "大江千里", "月みれば 千々に物こそ 悲しけれ", "つき", "わがみひとつのあきにはあらねど", "「月見たらなんか切ない。俺だけの秋じゃないのに」"],
+        [24, "菅家", "このたびは ぬさもとりあへず 手向山", "この", "もみぢのにしきかみのまにまに", "「お供え忘れたんで、目の前の紅葉を神様にプレゼントします」"],
+        [25, "三条右大臣", "名にし負はば 逢坂山の さねかづら", "なにし", "ひとにしられでくるよしもがな", "「誰にもバレずにそっと会いに行ける方法ない？」"],
+        [26, "貞信公", "小倉山 峰のもみぢ葉 心あらば", "をぐ", "いまひとたびのみゆきまたなむ", "「紅葉たち、もう一回天皇が見に来るまで散らないで！」"],
+        [27, "中納言兼輔", "みかの原 わきて流るる いづみ川", "みかの", "いつみきとてかこひしかるらむ", "「会ったこともないのに恋しいって、自分でも謎」"],
+        [28, "源宗于朝臣", "山里は 冬ぞさびしさ まさりける", "やまざ", "ひとめもくさもかれぬとおもへば", "「冬は草も枯れるし、友達の来訪も枯れる（ゼロ）」"],
+        [29, "凡河内躬恒", "心あてに 折らばや折らむ 初霜の", "こころあ", "おきまどはせるしらぎくのはな", "「霜も白菊も真っ白すぎて、どれが花か見分けつかん！」"],
+        [30, "壬生忠岑", "有明の つれなく見えし 別れより", "ありあ", "あかつきばかりうきものはなし", "「あの朝にフラれてから、明け方が一番トラウマ」"],
+        [31, "坂上是則", "朝ぼらけ 有明の月と 見るまでに", "あさぼらけあ", "よしののさとにふれるしらゆき", "「朝起きたら吉野が月あかりみたいに真っ白で神景色」"],
+        [32, "春道列樹", "山川に 風のかけたる しがらみは", "やまが", "ながれもあへぬもみぢなりけり", "「川にダムできてたけど、正体は大量の紅葉だった」"],
+        [33, "紀友則", "ひさかたの 光のどけき 春の日に", "ひさ", "しづごころなくはなのちるらむ", "「こんないい天気なのに、桜なんでそんな急いで散るの？」"],
+        [34, "藤原興風", "誰をかも 知る人にせむ 高砂の", "たれ", "まつもむかしのともならなくに", "「同世代みんな先に行ってしまって、友達は松の木だけ」"],
+        [35, "紀貫之", "人はいさ 心も知らず ふるさとは", "ひとは", "はなぞむかしのかににほひける", "「君の心は変わったかもだけど、梅の花は昔のいい香りのまま」"],
+        [36, "清原深養父", "夏の夜は まだ宵ながら あけぬるを", "なつ", "くものいづこにつきやどるらむ", "「夏の夜短すぎ！お月様、今どの雲で寝てるの？」"],
+        [37, "文屋朝康", "白露に 風の吹きしく 秋の野は", "しら", "つらぬきとめぬたまぞちりける", "「白露が風に揺れて、宝石ばらまいたみたいにキラキラ」"],
+        [38, "右近", "忘らるる 身をば思はず 誓ひてし", "わすら", "ひとのいのちのをしくもあるかな", "「捨てられる私はいいけど、嘘ついたあなたの寿命が心配（皮肉）」"],
+        [39, "参議等", "浅茅生の 小野の篠原 しのぶれど", "あさぢ", "あまりてなどかひとのこひしき", "「隠してたのに好きが溢れて止まらない！」"],
+        [40, "平兼盛", "しのぶれど 色に出でにけり わが恋は", "しの", "ものやおもふとひとのとふまで", "「ポーカーフェイス失敗！『恋してる？』ってバレた」"],
+        [41, "壬生忠見", "恋すてふ わが名はまだき 立ちにけり", "こひ", "ひとしれずこそおもひそめしか", "「こっそり片思いしてただけなのに、もう噂が広まってる」"],
+        [42, "清原元輔", "契りきな かたみに袖を しぼりつつ", "ちぎりき", "すゑのまつやまなみこさじとは", "「『絶対裏切らない』って一緒に泣いたの、もう忘れたの？」"],
+        [43, "権中納言敦忠", "逢ひ見ての のちの心に くらぶれば", "あひ", "むかしはものをおもはざりけり", "「付き合ってからの切なさ知ったら、昔なんて無風だったわ」"],
+        [44, "中納言朝忠", "逢ふことの 絶えてしなくは なかなかに", "あふこ", "ひとをもみをもみうらみざらまし", "「最初から会えなかったら、こんなに恨まなくて済んだのに」"],
+        [45, "謙徳公", "あはれとも いふべき人は 思ほえで", "あはれ", "みのいたづらになりぬべきかな", "「誰も同情してくれないまま、俺の恋終了のお知らせ」"],
+        [46, "曾禰好忠", "由良の門を 渡る舟人 かぢを絶え", "ゆら", "ゆくへもしらぬこひのみちかな", "「オールなくした舟みたいに、この恋どこへ向かうか不明」"],
+        [47, "恵慶法師", "八重むぐら しげれる宿の さびしきに", "やへ", "ひとこそみえねあきはきにけり", "「雑草ボーボーの家に人は来ないけど、秋だけは律儀に来た」"],
+        [48, "源重之", "風をいたみ 岩うつ波の おのれのみ", "かぜを", "くだけてものをおもふころかな", "「岩にぶつかって砕ける波みたいに、俺の心も粉々」"],
+        [49, "大中臣能宣朝臣", "みかきもり 衛士のたく火の 夜は燃え", "みかき", "ひるはきえつつものをこそおもへ", "「警備員のかがり火みたいに、夜燃えて昼消える俺の恋心」"],
+        [50, "藤原義孝", "君がため 惜しからざりし 命さへ", "きみがためを", "ながくもがなとおもひけるかな", "「前は命なんかどうでもよかったのに、今は長生きしたい」"],
+        [51, "藤原実方朝臣", "かくとだに えやは伊吹の さしも草", "かく", "さしもしらじなもゆるおもひを", "「こんなに燃えてるのに、あなたは全然気づいてないでしょ」"],
+        [52, "藤原道信朝臣", "明けぬれば 暮るるものとは 知りながら", "あけ", "なほうらめしきあさぼらけかな", "「夜になればまた会えるのに、朝が来るだけで恨めしい」"],
+        [53, "右大将道綱母", "嘆きつつ ひとり寝る夜の 明くる間は", "なげき", "いかにひさしきものとかはしる", "「ワンオペでひとり待つ夜がどれだけ長いか、分かってる？」"],
+        [54, "儀同三司母", "忘れじの ゆく末までは かたければ", "わすれ", "けふをかぎりのいのちともがな", "「ずっと忘れないは難しいから、幸せな今日終わっていい」"],
+        [55, "大納言公任", "滝の音は 絶えて久しく なりぬれど", "たき", "なこそながれてなほきこえけれ", "「滝の水は止まったけど、評判（名）だけは今も流れ中」"],
+        [56, "和泉式部", "あらざらむ この世のほかの 思ひ出に", "あらざ", "いまひとたびのあふこともがな", "「あの世への思い出に、もう一回だけ会ってくれない？」"],
+        [57, "紫式部", "めぐりあひて 見しやそれとも わかぬ間に", "め", "くもがくれにしよはのつきかな", "「メガネ曇って確認する前に、月（友達）もう帰っちゃった」"],
+        [58, "大弐三位", "有馬山 猪名の笹原 風吹けば", "ありま", "いでそよひとをわすれやはする", "「『そよ』って鳴る笹みたいに、あなたの事なんて忘れるわけない」"],
+        [59, "赤染衛門", "やすらはで 寝なましものを さ夜ふけて", "やす", "かたぶくまでのつきをみしかな", "「さっさと寝ればよかったのに、月が沈むまで待っちゃった」"],
+        [60, "小式部内侍", "大江山 いく野の道の 遠ければ", "おほえ", "まだふみもみずあまのはしだて", "「大江さん、遠すぎてまだ手紙（LINE）も見てない（未読スルー）」"],
+        [61, "伊勢大輔", "いにしへの 奈良の都の 八重桜", "いに", "けふここのへににほひぬるかな", "「奈良から来た八重桜、今日の宮中でも映えまくり！」"],
+        [62, "清少納言", "夜をこめて 鳥のそら音は はかるとも", "よを", "よにあふさかのせきはゆるさじ", "「ニワトリの声マネしてもダメ！私との面会は許しません」"],
+        [63, "左京大夫道雅", "今はただ 思ひ絶えなむ とばかりを", "いまは", "ひとづてならでいふよしもがな", "「『もう諦める』って、人づてじゃなく直接言いたかった」"],
+        [64, "権中納言定頼", "朝ぼらけ 宇治の川霧 たえだえに", "あさぼらけう", "あらはれわたるせぜのあじろぎ", "「宇治川の霧が晴れて、漁の仕掛けがチラ見えしてきた」"],
+        [65, "相模", "恨みわび ほさぬ袖だに あるものを", "うら", "こひにくちなむなこそをしけれ", "「泣きすぎて袖びしょびしょ。恋の悪い噂だけは嫌だ！」"],
+        [66, "大僧正行尊", "もろともに あはれと思へ 山桜", "もろ", "はなよりほかにしるひともなし", "「もろきゅうより花！山奥で分かち合えるのは桜だけ」"],
+        [67, "周防内侍", "春の夜の 夢ばかりなる 手枕に", "はるの", "かひなくたたむなこそをしけれ", "「ちょっと腕枕してもらっただけで、変な噂立ったら損じゃん」"],
+        [68, "三条院", "心にも あらでうき世に ながらへば", "こころに", "こひしかるべきよはのつきかな", "「しんどい世の中だけど、今夜の月はきっと思い出すな」"],
+        [69, "能因法師", "嵐吹く 三室の山の もみぢ葉は", "あらし", "たつたのかはのにしきなりけり", "「強風で飛んだ紅葉が、川を豪華な錦の織物にしてる」"],
+        [70, "良暹法師", "さびしさに 宿を立ち出でて ながむれば", "さ", "いづこもおなじあきのゆふぐれ", "「さびしくて外に出たけど、いづこ（どこ）も同じ秋の夕暮れ」"],
+        [71, "大納言経信", "夕されば 門田の稲葉 おとづれて", "ゆふ", "あしのまろやにあきかぜぞふく", "「夕方になると秋風が家の稲を揺らしてあいさつに来る」"],
+        [72, "祐子内親王家紀伊", "音にきく 高師の浜の あだ波は", "おと", "かけじやそでのぬれもこそすれ", "「音がうるさいから掛けじや（布団かぶる）。浮気な波はNG」"],
+        [73, "権中納言匡房", "高砂の 尾の上の桜 咲きにけり", "たか", "とやまのかすみたたずもあらなむ", "「遠くの山の桜が咲いた！霞よ、視界を邪魔しないで！」"],
+        [74, "源俊頼朝臣", "うかりける 人を初瀬の 山おろしよ", "うか", "はげしかれとはいのらぬものを", "「うかれすぎてハゲしかれ（激しかれ）とは祈ってないよ！」"],
+        [75, "藤原基俊", "契りおきし させもが露を 命にて", "ちぎりお", "あはれことしのあきもいぬめり", "「約束だけを頼りにしてたのに、また秋が終わっちゃう」"],
+        [76, "法性寺入道前関白太政大臣", "わたの原 漕ぎいでてみれば 久方の", "わたのはらこ", "くもゐにまがふおきつしらなみ", "「海に出たら雲と白い波が合体しててスケールでかすぎ」"],
+        [77, "崇徳院", "瀬をはやみ 岩にせかるる 滝川の", "せ", "われてもすゑにあはむとぞおもふ", "「せっかく買ったお皿が割れても、最後にはくっつく！」"],
+        [78, "源兼昌", "淡路島 通ふ千鳥の 鳴く声に", "あはぢ", "いくよねざめぬすまのせきもり", "「千鳥が夜中に鳴きすぎて、関守さん何回も目が覚める」"],
+        [79, "左京大夫顕輔", "秋風に たなびく雲の 絶え間より", "あきか", "もれいづるつきのかげのさやけさ", "「雲のスキマから漏れる月の光、コントラスト最強！」"],
+        [80, "待賢門院堀河", "長からむ 心も知らず 黒髪の", "ながか", "みだれてけさはものをこそおもへ", "「ずっと愛してくれるか不安で、今朝は髪も心もぐちゃぐちゃ」"],
+        [81, "後徳大寺左大臣", "ほととぎす 鳴きつる方を ながむれば", "ほ", "ただありあけのつきぞのこれる", "「ほととぎすの鳴き声はタダ（無料）。残ったのは月だけ」"],
+        [82, "道因法師", "思ひわび さても命は あるものを", "おも", "うきにたへぬはなみだなりけり", "「心が折れても命はあるけど、涙だけは止められない」"],
+        [83, "皇太后宮大夫俊成", "世の中よ 道こそなけれ 思ひ入る", "よのなかよ", "やまのおくにもしかぞなくなる", "「ツラすぎて山に逃げたのに、鹿も悲しそうに鳴いてた」"],
+        [84, "藤原清輔朝臣", "ながらへば またこのごろや しのばれむ", "ながら", "うしとみしよぞいまはこひしき", "「今しんどくても、未来から見たら懐かしくなるんだろうな」"],
+        [85, "俊恵法師", "夜もすがら 物思ふころは 明けやらで", "よも", "ねやのひまさへつれなかりけり", "「一晩中悩んでたら、戸のスキマさえ明るくなってくれない」"],
+        [86, "西行法師", "嘆けとて 月やは物を 思はする", "なげけ", "かこちがほなるわがなみだかな", "「月は何も言ってないのに、勝手に見て泣いてる俺…」"],
+        [87, "寂蓮法師", "村雨の 露もまだひぬ まきの葉に", "む", "きりたちのぼるあきのゆふぐれ", "「むし暑くて霧発生！通り雨のあとの秋の夕暮れ最高」"],
+        [88, "皇嘉門院別当", "難波江の 芦のかりねの ひとよゆゑ", "なにはえ", "みをつくしてやこひわたるべき", "「たった一夜の出会いなの、命がけで恋しちゃった」"],
+        [89, "式子内親王", "玉の緒よ 絶えなば絶えね ながらへば", "たま", "しのぶることのよわりもぞする", "「この想いバレそうだから、いっそ命が途絶えてもいい」"],
+        [90, "殷富門院大輔", "見せばやな 雄島のあまの 袖だにも", "みせ", "ぬれにぞぬれしいろはかはらず", "「海女の袖ですら色褪せないのに、俺の血の涙で袖変色」"],
+        [91, "後京極摂政前太政大臣", "きりぎりす 鳴くや霜夜の さむしろに", "きり", "ころもかたしきひとりかもねむ", "「コオロギが鳴く寒い夜、ひとりで毛布にくるまって寝る」"],
+        [92, "二条院讃岐", "わが袖は 潮干に見えぬ 沖の石の", "わがそ", "ひとこそしらねかわくまもなし", "「海中の石みたいに、誰も知らないけど私の袖ずっと濡れてる」"],
+        [93, "鎌倉右大臣", "世の中は 常にもがもな 渚こぐ", "よのなかは", "あまのをぶねのつなでかなしも", "「この平和な景色、ずっと変わらなければいいのにな」"],
+        [94, "参議雅経", "み吉野の 山の秋風 さ夜ふけて", "みよ", "ふるさとさむくころもうつなり", "「夜ふけの吉野、寒すぎて冬支度のトントン音が響く」"],
+        [95, "前大僧正慈円", "おほけなく うき世の民に おほふかな", "おほけ", "わがたつそまにすみぞめのそで", "「大ケガしたけど気合で立つ！世のみんなを守りたい」"],
+        [96, "入道前太政大臣", "花さそふ 嵐の庭の 雪ならで", "はなさ", "ふりゆくものはわがみなりけり", "「散る花びらより先に、年をとっていく（古りゆく）のは俺だ」"],
+        [97, "権中納言定家", "来ぬ人を まつほの浦の 夕なぎに", "こぬ", "やくやもしほのみもこがれつつ", "「来ない人を待ちすぎて、塩を焼く火みたいに焦がれ中」"],
+        [98, "従二位家隆", "風そよぐ ならの小川の 夕ぐれは", "かぜそ", "みそぎぞなつのしるしなりける", "「夕方涼しくて秋みたい。夏っぽいの行事（みそぎ）だけだ」"],
+        [99, "後鳥羽院", "人もをし 人もうらめし あぢきなく", "ひとも", "よをおもふゆゑにものおもふみは", "「人が好きで恨めしい。世の中を思うと悩み尽きない」"],
+        [100, "順徳院", "百敷や 古き軒端の しのぶにも", "もも", "なほあまりあるむかしなりけり", "「昔の宮中、懐かしすぎてエモさが溢れ出てる」"]
+      ];
+
+      // 全100首の上の句ひらがな表記（決まり字と先頭が完全一致）
+      var KAMI_KANA_MAP = {
+        1: "あきのたの かりほのいほの とまをあらみ",
+        2: "はるすぎて なつきにけらし しろたへの",
+        3: "あしびきの やまどりのおの しだりおの",
+        4: "たごのうらに うちいでてみれば しろたへの",
+        5: "おくやまに もみぢふみわけ なくしかの",
+        6: "かささぎの わたせるはしに おくしもの",
+        7: "あまのはら ふりさけみれば かすがなる",
+        8: "わがいほは みやこのたつみ しかぞすむ",
+        9: "はなのいろは うつりにけりな いたづらに",
+        10: "これやこの ゆくもかへるも わかれては",
+        11: "わたのはら やそしまかけて こぎいでぬと",
+        12: "あまつかぜ くものかよひぢ ふきとぢよ",
+        13: "つくばねの みねよりおつる みなのがは",
+        14: "みちのくの しのぶもぢずり たれゆゑに",
+        15: "きみがため はるののにいでて わかなつむ",
+        16: "たちわかれ いなばのやまの みねにおふる",
+        17: "ちはやぶる かみよもきかず たつたがは",
+        18: "すみのえの きしによるなみ よるさへや",
+        19: "なにはがた みじかきあしの ふしのまも",
+        20: "わびぬれば いまはたおなじ なにはなる",
+        21: "いまこむと いひしばかりに ながつきの",
+        22: "ふくからに あきのくさきの しをるれば",
+        23: "つきみれば ちぢにものこそ かなしけれ",
+        24: "このたびは ぬさもとりあへず たむけやま",
+        25: "なにしおはば あふさかやまの さねかづら",
+        26: "をぐらやま みねのもみぢば こころあらば",
+        27: "みかのはら わきてながるる いづみがは",
+        28: "やまざとは ふゆぞさびしさ まさりける",
+        29: "こころあてに をらばやをらむ はつしもの",
+        30: "ありあけの つれなくみえし わかれより",
+        31: "あさぼらけ ありあけのつきと みるまでに",
+        32: "やまがはに かぜのかけたる しがらみは",
+        33: "ひさかたの ひかりのどけき はるのひに",
+        34: "たれをかも しるひとにせむ たかさごの",
+        35: "ひとはいさ こころもしらず ふるさとは",
+        36: "なつのよは まだよひながら あけぬるを",
+        37: "しらつゆに かぜのふきしく あきののは",
+        38: "わすらるる みをばおもはず ちかひてし",
+        39: "あさぢふの をののしのはら しのぶれど",
+        40: "しのぶれど いろにいでにけり わがこひは",
+        41: "こひすてふ わがなはまだき たちにけり",
+        42: "ちぎりきな かたみにそでを しぼりつつ",
+        43: "あひみての のちのこころに くらぶれば",
+        44: "あふことの たえてしなくは なかなかに",
+        45: "あはれとも いふべきひとは おもほえで",
+        46: "ゆらのとを わたるふなびと かぢをたえ",
+        47: "やへむぐら しげれるやどの さびしきに",
+        48: "かぜをいたみ いはうつなみの おのれのみ",
+        49: "みかきもり ゑじのたくひの よるはもえ",
+        50: "きみがため をしからざりし いのちさへ",
+        51: "かくとだに えやはいぶきの さしもぐさ",
+        52: "あけぬれば くるるものとは しりながら",
+        53: "なげきつつ ひとりぬるよの あくるまは",
+        54: "わすれじの ゆくすゑまでは かたければ",
+        55: "たきのおとは たえてひさしく なりぬれど",
+        56: "あらざらむ このよのほかのおもひでに",
+        57: "めぐりあひて みしやそれとも わかぬまに",
+        58: "ありまやま ゐなのささはら かぜふけば",
+        59: "やすらはで ねなましものを さよふけて",
+        60: "おほえやま いくのみちの とほければ",
+        61: "いにしへの ならのみやこの やへざくら",
+        62: "よをこめて とりのそらねは はかるとも",
+        63: "いまはただ おもひたえなむ とばかりを",
+        64: "あさぼらけ うぢのかはぎり たえだえに",
+        65: "うらみわび ほさぬそでだに あるものを",
+        66: "もろともに あはれとおもへ やまざくら",
+        67: "はるのよの ゆめばかりなる たまくらに",
+        68: "こころにも あらでうきよに ながらへば",
+        69: "あらしふく みむろのやまの もみぢばは",
+        70: "さびしさに やどをたちいでて ながむれば",
+        71: "ゆふされば かどたのいなば おとづれて",
+        72: "おとにきく たかしのはまの あだなみは",
+        73: "たかさごの をのへのさくら さきにけり",
+        74: "うかりける ひとをはつせの やまおろしよ",
+        75: "ちぎりおきし させもがつゆを いのちにて",
+        76: "わたのはら こぎいでてみれば ひさかたの",
+        77: "せをはやみ いはにせかるる たきがはの",
+        78: "あはぢしま かよふちどりの なくこゑに",
+        79: "あきかぜに たなびくくもの たえまより",
+        80: "ながからむ こころもしらず くろかみの",
+        81: "ほととぎす なきつるかたを ながむれば",
+        82: "おもひわび さてもいのちは あるものを",
+        83: "よのなかよ みちこそなけれ おもひいる",
+        84: "ながらへば またこのごろや しのばれむ",
+        85: "よもすがら ものおもふころは あけやらで",
+        86: "なげけとて つきやはものを おもはする",
+        87: "むらさめの つゆもまだひぬ まきのはに",
+        88: "なにはえの あしのかりねの ひとよゆゑ",
+        89: "たまのをよ たえなばたえね ながらへば",
+        90: "みせばやな をじまのあまの そでだにも",
+        91: "きりぎりす なくやしもよの さむしろに",
+        92: "わがそでは しほひにみえぬ おきのいしの",
+        93: "よのなかは つねにもがもな なぎさこぐ",
+        94: "みよしのの やまのあきかぜ さよふけて",
+        95: "おほけなく うきよのたみに おほふかな",
+        96: "はなさそふ あらしのにわの ゆきならで",
+        97: "こぬひとを まつほのうらの ゆふなぎに",
+        98: "かぜそよぐ ならのをがはの ゆふぐれは",
+        99: "ひともをし ひともうらめし あぢきなく",
+        100: "ももしきや ふるきのきばの しのぶにも"
+      };
+
+      // 全100首データ構築＆下の句（shimoKana）総当たりで確定文字と友札を自動計算
+      var POEMS = RAW_POEMS.map(function (r) {
+        return {
+          id: r[0],
+          poet: r[1],
+          kami: r[2],
+          kamiKana: KAMI_KANA_MAP[r[0]] || r[2],
+          kimariji: r[3],
+          shimoKana: r[4],
+          sns: r[5],
+          shimoKimari: "",
+          shimoRivalText: ""
+        };
+      });
+
+      POEMS.forEach(function (poem) {
+        var maxMatch = 0;
+        var rivals = [];
+        POEMS.forEach(function (other) {
+          if (other.id === poem.id) return;
+          var m = 0;
+          while (
+            m < poem.shimoKana.length &&
+            m < other.shimoKana.length &&
+            poem.shimoKana.charAt(m) === other.shimoKana.charAt(m)
+          ) {
+            m++;
+          }
+          if (m > maxMatch) {
+            maxMatch = m;
+            rivals = [other];
+          } else if (m === maxMatch && m > 0) {
+            rivals.push(other);
+          }
+        });
+        var needLen = Math.min(poem.shimoKana.length, maxMatch + 1);
+        poem.shimoKimari = poem.shimoKana.slice(0, needLen);
+        if (maxMatch === 0) {
+          poem.shimoRivalText = "先頭1文字「" + poem.shimoKimari + "」だけで100首中ただ1つに確定！";
+        } else {
+          var rivalIds = rivals.slice(0, 3).map(function (rv) {
+            return rv.id + "番(" + rv.shimoKana.slice(0, needLen) + "…)";
+          }).join("・");
+          poem.shimoRivalText = "友札 " + rivalIds + " と区別するため、" + needLen + "文字目「" + poem.shimoKimari + "」で確定！";
+        }
+      });
+
+      // ローカルストレージキー
+      var OMIKUJI_KEY = "hyakunin_omikuji_daily_v2";
+      var PROGRESS_KEY = "hyakunin_progress_v2";
+
+      // 状態
+      var state = {
+        screen: "home",
+        pool: [],
+        courseLabel: "",
+        blockIndex: null,
+        index: 0,
+        score: 0,
+        correctCount: 0,
+        combo: 0,
+        maxCombo: 0,
+        answered: false,
+        currentPoem: null,
+        lastConfig: null,
+        modalFilter: "all",
+        soundEnabled: true,
+        progress: loadProgress()
+      };
+
+      function loadProgress() {
+        try {
+          var raw = localStorage.getItem(PROGRESS_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            return {
+              bestScore: Number(parsed.bestScore) || 0,
+              clearedBlocks: Array.isArray(parsed.clearedBlocks) ? parsed.clearedBlocks : []
+            };
+          }
+        } catch (e) {
+          // ignore
+        }
+        return { bestScore: 0, clearedBlocks: [] };
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(PROGRESS_KEY, JSON.stringify(state.progress));
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function getTodayKey() {
+        var d = new Date();
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, "0");
+        var day = String(d.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + day;
+      }
+
+      function shuffle(arr) {
+        var copy = arr.slice();
+        for (var i = copy.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      // ===== Web Audio API 効果音 =====
+      var audioCtx = null;
+
+      function ensureAudio() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playTone(freq, startOffset, duration, type, volume) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = type || "triangle";
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+          gain.gain.setValueAtTime(volume || 0.12, ctx.currentTime + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + startOffset);
+          osc.stop(ctx.currentTime + startOffset + duration);
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function playCorrectSound(combo) {
+        var boost = Math.min(combo, 6) * 25;
+        playTone(587 + boost, 0, 0.14, "triangle", 0.14);
+        playTone(880 + boost, 0.08, 0.24, "triangle", 0.16);
+      }
+
+      function playFeverSound() {
+        playTone(523.25, 0, 0.12, "triangle", 0.14);
+        playTone(659.25, 0.07, 0.12, "triangle", 0.14);
+        playTone(783.99, 0.14, 0.12, "triangle", 0.15);
+        playTone(1046.5, 0.21, 0.35, "sine", 0.18);
+      }
+
+      function playWrongSound() {
+        playTone(190, 0, 0.16, "sawtooth", 0.09);
+        playTone(145, 0.12, 0.26, "sawtooth", 0.09);
+      }
+
+      function playFanfare() {
+        playTone(523.25, 0, 0.14, "triangle", 0.15);
+        playTone(659.25, 0.12, 0.14, "triangle", 0.15);
+        playTone(783.99, 0.24, 0.14, "triangle", 0.15);
+        playTone(1046.5, 0.36, 0.45, "triangle", 0.18);
+      }
+
+      el("btnToggleSound").addEventListener("click", function () {
+        state.soundEnabled = !state.soundEnabled;
+        el("btnToggleSound").textContent = state.soundEnabled ? "🔊 音ON" : "🔇 音OFF";
+        if (state.soundEnabled) playTone(660, 0, 0.1, "sine", 0.1);
+      });
+
+      // ===== 桜吹雪パーティクル =====
+      var sakuraCanvas = el("sakuraCanvas");
+      var sakuraCtx = sakuraCanvas.getContext("2d");
+      var petals = [];
+      var sakuraAnimating = false;
+
+      function resizeSakura() {
+        sakuraCanvas.width = window.innerWidth;
+        sakuraCanvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeSakura);
+      resizeSakura();
+
+      function spawnSakura(count) {
+        for (var i = 0; i < count; i++) {
+          petals.push({
+            x: Math.random() * sakuraCanvas.width,
+            y: -20 - Math.random() * 140,
+            vx: -1.5 + Math.random() * 3,
+            vy: 2.2 + Math.random() * 3.2,
+            size: 6 + Math.random() * 8,
+            rot: Math.random() * Math.PI * 2,
+            vrot: -0.08 + Math.random() * 0.16,
+            color: i % 5 === 0 ? "#f6d876" : (i % 2 === 0 ? "#ffb7c5" : "#ffd6e0"),
+            alpha: 0.92
+          });
+        }
+        if (!sakuraAnimating) {
+          sakuraAnimating = true;
+          requestAnimationFrame(loopSakura);
+        }
+      }
+
+      function loopSakura() {
+        sakuraCtx.clearRect(0, 0, sakuraCanvas.width, sakuraCanvas.height);
+        for (var i = petals.length - 1; i >= 0; i--) {
+          var p = petals[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (p.y > sakuraCanvas.height + 24) {
+            petals.splice(i, 1);
+            continue;
+          }
+          sakuraCtx.save();
+          sakuraCtx.translate(p.x, p.y);
+          sakuraCtx.rotate(p.rot);
+          sakuraCtx.globalAlpha = p.alpha;
+          sakuraCtx.fillStyle = p.color;
+          sakuraCtx.beginPath();
+          sakuraCtx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+          sakuraCtx.fill();
+          sakuraCtx.restore();
+        }
+        if (petals.length > 0) {
+          requestAnimationFrame(loopSakura);
+        } else {
+          sakuraAnimating = false;
+        }
+      }
+
+      function showStamp(text, isOk) {
+        var stamp = el("stampOverlay");
+        stamp.className = "stamp-overlay";
+        void stamp.offsetWidth;
+        stamp.textContent = text;
+        stamp.classList.add(isOk ? "show-ok" : "show-ng");
+      }
+
+      // ===== 画面切替 =====
+      function switchScreen(name) {
+        state.screen = name;
+        el("screenHome").classList.toggle("hidden", name !== "home");
+        el("screenQuiz").classList.toggle("hidden", name !== "quiz");
+        el("screenResult").classList.toggle("hidden", name !== "result");
+        if (name !== "quiz") {
+          document.body.classList.remove("fever-mode");
+        }
+        if (name === "home") {
+          renderBlockButtons();
+          renderOmikuji();
+        }
+      }
+
+      // ===== 10首ブロックボタン（2行×5列） =====
+      function renderBlockButtons() {
+        el("bestScoreLabel").textContent = "最高スコア: " + state.progress.bestScore;
+        var grid = el("blockGrid");
+        grid.innerHTML = "";
+        for (var i = 0; i < 10; i++) {
+          (function (idx) {
+            var start = idx * 10 + 1;
+            var end = start + 9;
+            var cleared = state.progress.clearedBlocks.indexOf(idx) !== -1;
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "block-btn" + (cleared ? " cleared" : "");
+            btn.innerHTML =
+              (cleared ? '<span class="crown-tag" title="クリア済み">👑</span>' : "") +
+              start + "〜" + end + "番<small>10問</small>";
+            btn.addEventListener("click", function () {
+              var subset = POEMS.filter(function (p) { return p.id >= start && p.id <= end; });
+              startQuiz({
+                pool: shuffle(subset),
+                label: start + "〜" + end + "番",
+                blockIndex: idx
+              });
+            });
+            grid.appendChild(btn);
+          })(i);
+        }
+      }
+
+      // ===== 今日の百人一首おみくじ（1日1回限定） =====
+      function loadOmikuji() {
+        try {
+          var raw = localStorage.getItem(OMIKUJI_KEY);
+          if (!raw) return null;
+          var data = JSON.parse(raw);
+          if (data && data.date === getTodayKey() && data.poemId) {
+            return data;
+          }
+        } catch (e) {
+          return null;
+        }
+        return null;
+      }
+
+      function renderOmikuji() {
+        var btn = el("btnOmikuji");
+        var box = el("omikujiResult");
+        var saved = loadOmikuji();
+
+        if (saved) {
+          btn.disabled = true;
+          btn.textContent = "✅ 本日分は引きました";
+          var poem = POEMS.find(function (p) { return p.id === Number(saved.poemId); });
+          if (poem) {
+            box.innerHTML =
+              '<div><span class="omikuji-badge">' + saved.fortune + '</span>' +
+              '<strong>第' + poem.id + '番 ' + poem.poet + '</strong></div>' +
+              '<div style="margin-top:6px; font-family: Hiragino Mincho ProN, Yu Mincho, serif;">' +
+              poem.kami + ' ／ ' + poem.shimoKana + '</div>' +
+              '<div class="section-sub" style="margin-top:4px;">決まり字：' + poem.kimariji + ' → 下の句確定：' + poem.shimoKimari + '（また明日引けます）</div>';
+            box.classList.remove("hidden");
+          }
+        } else {
+          btn.disabled = false;
+          btn.textContent = "おみくじを引く";
+          box.classList.add("hidden");
+        }
+      }
+
+      el("btnOmikuji").addEventListener("click", function () {
+        if (loadOmikuji()) return;
+        var fortunes = ["大大吉", "大吉", "中吉", "小吉", "吉"];
+        var fortune = fortunes[Math.floor(Math.random() * fortunes.length)];
+        var poem = POEMS[Math.floor(Math.random() * POEMS.length)];
+        try {
+          localStorage.setItem(OMIKUJI_KEY, JSON.stringify({
+            date: getTodayKey(),
+            fortune: fortune,
+            poemId: poem.id
+          }));
+        } catch (e) {
+          // ignore
+        }
+        playFeverSound();
+        spawnSakura(28);
+        renderOmikuji();
+      });
+
+      // ===== 選択肢生成（正解1＋重複なしダミー3） =====
+      function generateChoices(targetPoem) {
+        var choices = [targetPoem];
+        var others = shuffle(POEMS.filter(function (p) { return p.id !== targetPoem.id; }));
+        for (var i = 0; i < others.length && choices.length < 4; i++) {
+          choices.push(others[i]);
+        }
+        return shuffle(choices);
+      }
+
+      function highlightKami(kami, kimariji) {
+        var clean = kami.replace(/\s+/g, "");
+        return '<span class="hl-red">' + clean.slice(0, kimariji.length) + '</span>' + clean.slice(kimariji.length);
+      }
+
+      function highlightShimo(shimoKana, prefix) {
+        return '<span class="hl-green">' + prefix + '</span>' + shimoKana.slice(prefix.length);
+      }
+
+      // ===== クイズ開始・進行 =====
+      function startQuiz(config) {
+        state.lastConfig = config;
+        state.pool = config.pool.slice();
+        state.courseLabel = config.label;
+        state.blockIndex = typeof config.blockIndex === "number" ? config.blockIndex : null;
+        state.index = 0;
+        state.score = 0;
+        state.correctCount = 0;
+        state.combo = 0;
+        state.maxCombo = 0;
+        state.answered = false;
+        document.body.classList.remove("fever-mode");
+        switchScreen("quiz");
+        renderQuestion();
+      }
+
+      function updateQuizTopbar() {
+        var isFever = state.combo >= 3;
+        document.body.classList.toggle("fever-mode", isFever);
+        el("feverBadge").classList.toggle("hidden", !isFever);
+        el("quizCourseLabel").textContent = state.courseLabel;
+        el("quizProgress").textContent = (state.index + 1) + " / " + state.pool.length;
+        el("quizScore").textContent = "スコア: " + state.score;
+        el("quizCombo").textContent = "連続: " + state.combo;
+      }
+
+      function renderQuestion() {
+        var poem = state.pool[state.index];
+        state.currentPoem = poem;
+        state.answered = false;
+
+        updateQuizTopbar();
+        el("questionMeta").textContent = "第" + (state.index + 1) + "問（" + poem.id + "番・" + poem.poet + "）";
+        el("questionKami").textContent = poem.kamiKana;
+        el("questionCard").classList.remove("shake");
+        el("explainPanel").classList.add("hidden");
+
+        var choices = generateChoices(poem);
+        var grid = el("choicesGrid");
+        grid.innerHTML = "";
+
+        choices.forEach(function (choice, idx) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "choice-btn";
+          btn.dataset.poemId = String(choice.id);
+          btn.innerHTML =
+            '<span class="choice-num">' + (idx + 1) + '</span>' +
+            '<span class="choice-text">' + choice.shimoKana + '</span>';
+          btn.addEventListener("click", function () {
+            handleAnswer(btn);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function handleAnswer(clickedBtn) {
+        if (state.answered) return;
+        state.answered = true;
+
+        var target = state.currentPoem;
+        var isCorrect = clickedBtn.dataset.poemId === String(target.id);
+        var buttons = el("choicesGrid").querySelectorAll(".choice-btn");
+
+        buttons.forEach(function (btn) {
+          btn.disabled = true;
+          if (btn.dataset.poemId === String(target.id)) {
+            btn.classList.add("choice-correct");
+          } else if (btn === clickedBtn && !isCorrect) {
+            btn.classList.add("choice-wrong");
+          }
+        });
+
+        var badge = el("expBadge");
+        var pointGainEl = el("expPointGain");
+
+        if (isCorrect) {
+          state.correctCount++;
+          state.combo++;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+          var isFever = state.combo >= 3;
+          var pts = (100 + Math.min(state.combo - 1, 5) * 15) * (isFever ? 2 : 1);
+          state.score += pts;
+
+          badge.textContent = isFever ? "🔥 正解！（FEVER 2倍）" : "正解！";
+          badge.className = "result-badge badge-ok";
+          pointGainEl.textContent = "+" + pts + " pt";
+
+          if (state.combo === 3) {
+            playFeverSound();
+            showStamp("🔥 FEVER突入！", true);
+            spawnSakura(42);
+          } else {
+            playCorrectSound(state.combo);
+            var stamps = ["NICE!", "見事！", "神速！", "達人！", "名人級！"];
+            var label = stamps[Math.min(state.combo - 1, stamps.length - 1)];
+            showStamp(label, true);
+            spawnSakura(isFever ? 28 : 16);
+          }
+        } else {
+          state.combo = 0;
+          badge.textContent = "不正解 / お手つき";
+          badge.className = "result-badge badge-ng";
+          pointGainEl.textContent = "+0 pt";
+          playWrongSound();
+          showStamp("お手つき！", false);
+          var qCard = el("questionCard");
+          qCard.classList.remove("shake");
+          void qCard.offsetWidth;
+          qCard.classList.add("shake");
+        }
+
+        updateQuizTopbar();
+        el("questionKami").innerHTML = highlightKami(target.kamiKana, target.kimariji);
+        el("expPoemMeta").textContent = "第" + target.id + "番 " + target.poet;
+        el("expKami").innerHTML = highlightKami(target.kamiKana, target.kimariji);
+        el("expShimo").innerHTML = highlightShimo(target.shimoKana, target.shimoKimari);
+        el("expRivalNote").textContent = target.shimoRivalText;
+        el("expSnsText").textContent = target.sns;
+        el("explainPanel").classList.remove("hidden");
+      }
+
+      function nextQuestion() {
+        if (!state.answered) return;
+        if (state.index + 1 >= state.pool.length) {
+          showResult();
+          return;
+        }
+        state.index++;
+        renderQuestion();
+      }
+
+      function showResult() {
+        var total = state.pool.length;
+        var acc = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+
+        var rank = "C";
+        var title = "たたみの見習い";
+        if (acc >= 90) {
+          rank = "S";
+          title = "永世名人級";
+        } else if (acc >= 75) {
+          rank = "A";
+          title = "平安のSNSマスター";
+        } else if (acc >= 50) {
+          rank = "B";
+          title = "畳の風雲児";
+        }
+
+        // 保存
+        if (state.score > state.progress.bestScore) {
+          state.progress.bestScore = state.score;
+        }
+        if (state.blockIndex !== null && acc >= 60 && state.progress.clearedBlocks.indexOf(state.blockIndex) === -1) {
+          state.progress.clearedBlocks.push(state.blockIndex);
+        }
+        saveProgress();
+
+        el("resCourseTitle").textContent = state.courseLabel + " の結果";
+        el("resRank").textContent = rank;
+        el("resTitleBadge").textContent = "称号：" + title;
+        el("resScore").textContent = state.score;
+        el("resAccuracy").textContent = acc + "%";
+        el("resMaxCombo").textContent = state.maxCombo;
+        el("resDetail").textContent = total + "問中 " + state.correctCount + "問正解（最高スコア: " + state.progress.bestScore + "）";
+
+        var btnNextBlock = el("btnNextBlock");
+        if (state.blockIndex !== null && state.blockIndex < 9) {
+          var nextStart = (state.blockIndex + 1) * 10 + 1;
+          btnNextBlock.textContent = "次の10首（" + nextStart + "〜" + (nextStart + 9) + "番）へ (Enter)";
+          btnNextBlock.classList.remove("hidden");
+        } else {
+          btnNextBlock.classList.add("hidden");
+        }
+
+        document.body.classList.remove("fever-mode");
+        playFanfare();
+        if (acc >= 70) spawnSakura(50);
+        switchScreen("result");
+      }
+
+      // ===== 虎の巻モーダル =====
+      function renderModalFilters() {
+        var row = el("filterRow");
+        row.innerHTML = "";
+        var items = [
+          ["all", "すべて"],
+          ["1", "1字"],
+          ["2", "2字"],
+          ["3", "3字"],
+          ["4", "4字"],
+          ["5", "5字"],
+          ["6", "6字"]
+        ];
+        items.forEach(function (pair) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "filter-btn" + (state.modalFilter === pair[0] ? " active" : "");
+          btn.textContent = pair[1];
+          btn.addEventListener("click", function () {
+            state.modalFilter = pair[0];
+            renderModalFilters();
+            renderModalTable();
+          });
+          row.appendChild(btn);
+        });
+      }
+
+      function renderModalTable() {
+        var q = el("modalSearch").value.trim().toLowerCase();
+        var body = el("modalTableBody");
+        body.innerHTML = "";
+
+        var filtered = POEMS.filter(function (p) {
+          if (state.modalFilter !== "all") {
+            var targetLen = Number(state.modalFilter);
+            if (targetLen === 6) {
+              if (p.kimariji.length < 6) return false;
+            } else if (p.kimariji.length !== targetLen) {
+              return false;
+            }
+          }
+          if (!q) return true;
+          var hay = (p.id + " " + p.poet + " " + p.kami + " " + p.kamiKana + " " + p.kimariji + " " + p.shimoKana).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        filtered.forEach(function (p) {
+          var tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td class="no-col">' + p.id + '</td>' +
+            '<td class="kimari-col">' + p.kimariji + '</td>' +
+            '<td><div>' + p.kamiKana + '</div><div class="section-sub">' + p.kami + '（' + p.poet + '）</div></td>' +
+            '<td>' + highlightShimo(p.shimoKana, p.shimoKimari) + '<div class="section-sub">' + p.shimoRivalText + '</div></td>';
+          body.appendChild(tr);
+        });
+      }
+
+      function toggleModal(force) {
+        var modal = el("toranomakiModal");
+        var shouldOpen = typeof force === "boolean" ? force : modal.classList.contains("hidden");
+        modal.classList.toggle("hidden", !shouldOpen);
+        if (shouldOpen) {
+          renderModalFilters();
+          renderModalTable();
+        }
+      }
+
+      // ===== イベント登録 =====
+      el("brandHome").addEventListener("click", function () { switchScreen("home"); });
+      el("btnHeaderHome").addEventListener("click", function () { switchScreen("home"); });
+      el("btnResultHome").addEventListener("click", function () { switchScreen("home"); });
+      el("btnNext").addEventListener("click", nextQuestion);
+      el("btnRetry").addEventListener("click", function () {
+        if (state.lastConfig) startQuiz(state.lastConfig);
+      });
+      el("btnNextBlock").addEventListener("click", function () {
+        if (state.blockIndex !== null && state.blockIndex < 9) {
+          var nextIdx = state.blockIndex + 1;
+          var start = nextIdx * 10 + 1;
+          var end = start + 9;
+          var subset = POEMS.filter(function (p) { return p.id >= start && p.id <= end; });
+          startQuiz({
+            pool: shuffle(subset),
+            label: start + "〜" + end + "番",
+            blockIndex: nextIdx
+          });
+        }
+      });
+
+      el("btnPresetLen1").addEventListener("click", function () {
+        startQuiz({
+          pool: shuffle(POEMS.filter(function (p) { return p.kimariji.length === 1; })),
+          label: "一字決まり（7首）",
+          blockIndex: null
+        });
+      });
+
+      el("btnPresetLen2").addEventListener("click", function () {
+        startQuiz({
+          pool: shuffle(POEMS.filter(function (p) { return p.kimariji.length === 2; })),
+          label: "二字決まり（42首）",
+          blockIndex: null
+        });
+      });
+
+      el("btnPresetAll10").addEventListener("click", function () {
+        startQuiz({
+          pool: shuffle(POEMS).slice(0, 10),
+          label: "全100首ランダム（10問）",
+          blockIndex: null
+        });
+      });
+
+      el("btnStartCustom").addEventListener("click", function () {
+        var s = parseInt(el("customStart").value, 10) || 1;
+        var e = parseInt(el("customEnd").value, 10) || 30;
+        var c = parseInt(el("customCount").value, 10) || 10;
+        s = Math.max(1, Math.min(100, s));
+        e = Math.max(1, Math.min(100, e));
+        if (s > e) {
+          var tmp = s;
+          s = e;
+          e = tmp;
+        }
+        var subset = POEMS.filter(function (p) { return p.id >= s && p.id <= e; });
+        c = Math.max(1, Math.min(subset.length, c));
+        startQuiz({
+          pool: shuffle(subset).slice(0, c),
+          label: "自由指定 " + s + "〜" + e + "番（" + c + "問）",
+          blockIndex: null
+        });
+      });
+
+      el("btnOpenModal").addEventListener("click", function () { toggleModal(true); });
+      el("btnCloseModal").addEventListener("click", function () { toggleModal(false); });
+      el("toranomakiModal").addEventListener("click", function (ev) {
+        if (ev.target === el("toranomakiModal")) toggleModal(false);
+      });
+      el("modalSearch").addEventListener("input", renderModalTable);
+
+      // キーボード完全対応
+      document.addEventListener("keydown", function (ev) {
+        var tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea") return;
+
+        var key = ev.key.toLowerCase();
+        if (key === "h") {
+          ev.preventDefault();
+          toggleModal();
+          return;
+        }
+        if (ev.key === "Escape") {
+          toggleModal(false);
+          return;
+        }
+        if (!el("toranomakiModal").classList.contains("hidden")) return;
+
+        if (state.screen === "quiz") {
+          if (!state.answered && (key === "1" || key === "2" || key === "3" || key === "4")) {
+            var idx = Number(key) - 1;
+            var btns = el("choicesGrid").querySelectorAll(".choice-btn");
+            if (btns[idx] && !btns[idx].disabled) {
+              btns[idx].click();
+            }
+          } else if (ev.key === "Enter" && state.answered) {
+            ev.preventDefault();
+            nextQuestion();
+          }
+        } else if (state.screen === "result" && ev.key === "Enter") {
+          ev.preventDefault();
+          if (!el("btnNextBlock").classList.contains("hidden")) {
+            el("btnNextBlock").click();
+          } else {
+            el("btnRetry").click();
+          }
+        }
+      });
+
+      // 初期化
+      renderBlockButtons();
+      renderOmikuji();
+    })();
+  </script>
+</body>
+</html>

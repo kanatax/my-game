@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>マイゲーム一覧</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: #f4f6f9;
+      color: #333;
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 1.8rem;
+      color: #222;
+      margin-bottom: 8px;
+    }
+    header p {
+      font-size: 0.95rem;
+      color: #666;
+    }
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .game-card {
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: flex;
+      flex-direction: column;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    }
+    .card-thumb {
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: bold;
+      color: #fff;
+    }
+    .thumb-slime { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .thumb-karuta { background: linear-gradient(135deg, #ff758c, #ff7eb3); }
+    .card-body {
+      padding: 16px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: #eef2ff;
+      color: #4f46e5;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .card-desc {
+      font-size: 0.85rem;
+      color: #666;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎮 作ったゲーム一覧</h1>
+      <p>ブラウザですぐ遊べるミニゲーム集</p>
+    </header>
+
+    <div class="game-grid">
+      <!-- ゲーム1：スライム -->
+      <a href="slime.html" class="game-card">
+        <div class="card-thumb thumb-slime">💧</div>
+        <div class="card-body">
+          <span class="tag">アクション</span>
+          <div class="card-title">ぷるぷるスライムの大冒険</div>
+          <div class="card-desc">スライムを操作してハイスコアを目指そう！</div>
+        </div>
+      </a>
+
+      <!-- ゲーム2：百人一首 -->
+      <a href="karuta.html" class="game-card">
+        <div class="card-thumb thumb-karuta">🎴</div>
+        <div class="card-body">
+          <span class="tag">クイズ</span>
+          <div class="card-title">小倉百人一首 クイズ道場</div>
+          <div class="card-desc">決まり字や下の句を楽しく覚えられる和風クイズ。</div>
+        </div>
+      </a>
+    </div>
+  </div>
+</body>
+</html>
