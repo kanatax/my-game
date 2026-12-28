@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>NEON OVERDRIVE: MEGA DROP v1.0</title>
+<title>NEON OVERDRIVE: MEGA DROP v1.2</title>
 <style>
   * {
     box-sizing: border-box;
@@ -222,6 +222,8 @@
   let W = 480;
   let H = 800;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const wallPad = 18;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -569,11 +571,11 @@
       b.x += b.vx;
       b.y += b.vy;
 
-      if (b.x - b.r < 0) {
-        b.x = b.r;
+      if (b.x - b.r < wallPad) {
+        b.x = wallPad + b.r;
         b.vx = Math.abs(b.vx) * 0.9;
-      } else if (b.x + b.r > W) {
-        b.x = W - b.r;
+      } else if (b.x + b.r > W - wallPad) {
+        b.x = W - wallPad - b.r;
         b.vx = -Math.abs(b.vx) * 0.9;
       }
       if (b.y - b.r < 0) {
@@ -673,6 +675,15 @@
 
     ctx.fillStyle = isFever ? 'rgba(35, 10, 45, 0.35)' : 'rgba(7, 7, 18, 0.35)';
     ctx.fillRect(-20, -20, W + 40, H + 40);
+
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(wallPad, 0);
+    ctx.lineTo(wallPad, H - 48);
+    ctx.moveTo(W - wallPad, 0);
+    ctx.lineTo(W - wallPad, H - 48);
+    ctx.stroke();
 
     if (state === 'aim') {
       ctx.save();
