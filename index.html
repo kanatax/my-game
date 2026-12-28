@@ -49,17 +49,23 @@
       transform: scale(1.02);
     }
 
-    /* コンテンツ全体 */
-    .wrapper {
+    /* 全体のレイアウト（左：メイン、右：広告） */
+    .page-layout {
       position: relative;
       z-index: 1;
       flex: 1;
       display: flex;
-      flex-direction: column;
-      max-width: 960px;
+      align-items: flex-start;
+      gap: 32px;
+      max-width: 1280px;
       width: 100%;
       margin: 0 auto;
-      padding: 40px 20px 20px;
+      padding: 40px 24px 20px;
+    }
+
+    .main-content {
+      flex: 1;
+      min-width: 0;
     }
 
     header {
@@ -84,7 +90,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 24px;
-      margin-bottom: 48px;
+      margin-bottom: 40px;
     }
 
     .game-card {
@@ -148,12 +154,12 @@
       opacity: 0.9;
     }
 
-    /* サイト説明・SEO対策エリア */
+    /* サイト説明エリア */
     .about-section {
       background: rgba(255, 255, 255, 0.85);
       border-radius: 14px;
       padding: 20px 24px;
-      margin-bottom: 32px;
+      margin-bottom: 24px;
       border: 1px solid #e1eff6;
       font-size: 0.9rem;
       color: #546e7a;
@@ -166,28 +172,55 @@
       margin-bottom: 8px;
     }
 
-    /* 広告スペース */
+    /* 右側の広告スペース */
+    .ad-sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 24px;
+    }
+
     .ad-container {
       width: 100%;
-      min-height: 90px;
-      background: rgba(255, 255, 255, 0.7);
+      min-height: 600px;
+      background: rgba(255, 255, 255, 0.78);
       border: 2px dashed #b0bec5;
-      border-radius: 12px;
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #78909c;
-      font-size: 0.85rem;
-      margin-bottom: 24px;
-      padding: 10px;
+      font-size: 0.88rem;
+      padding: 16px;
       text-align: center;
+      line-height: 1.6;
     }
 
     footer {
+      position: relative;
+      z-index: 1;
       text-align: center;
       font-size: 0.82rem;
       color: #78909c;
-      padding: 12px 0 8px;
+      padding: 16px 0 24px;
+    }
+
+    /* スマホなど画面が狭いときは広告を下に回す */
+    @media (max-width: 900px) {
+      .page-layout {
+        flex-direction: column;
+        padding: 28px 16px 16px;
+        gap: 24px;
+      }
+
+      .ad-sidebar {
+        width: 100%;
+        position: static;
+      }
+
+      .ad-container {
+        min-height: 120px;
+      }
     }
   </style>
 </head>
@@ -198,49 +231,54 @@
     <iframe id="bg-preview-frame" title="ゲーム背景プレビュー" tabindex="-1"></iframe>
   </div>
 
-  <div class="wrapper">
-    <header>
-      <h1>Hukasaのゲーム広場</h1>
-      <p>ブラウザですぐに遊べる！自作ミニゲームまとめサイト</p>
-    </header>
+  <div class="page-layout">
+    <!-- 左側：メインコンテンツ -->
+    <div class="main-content">
+      <header>
+        <h1>Hukasaのゲーム広場</h1>
+        <p>ブラウザですぐに遊べる！自作ミニゲームまとめサイト</p>
+      </header>
 
-    <main class="game-grid">
-      <!-- ゲーム1：スライムゲーム -->
-      <a href="slime.html" class="game-card" data-preview="slime.html">
-        <div>
-          <span class="game-badge">アクション</span>
-          <h2>スライムホッピング</h2>
-          <p>リズムよくジャンプしてハイスコアを目指そう！スマホでもPCでもサクサク遊べるアクションゲームです。</p>
-        </div>
-        <span class="play-btn">このゲームで遊ぶ ▶</span>
-      </a>
+      <main class="game-grid">
+        <!-- ゲーム1：スライムゲーム -->
+        <a href="slime.html" class="game-card" data-preview="slime.html">
+          <div>
+            <span class="game-badge">アクション</span>
+            <h2>スライムホッピング</h2>
+            <p>リズムよくジャンプしてハイスコアを目指そう！スマホでもPCでもサクサク遊べるアクションゲームです。</p>
+          </div>
+          <span class="play-btn">このゲームで遊ぶ ▶</span>
+        </a>
 
-      <!-- ゲーム2：百人一首 -->
-      <a href="karuta.html" class="game-card" data-preview="karuta.html">
-        <div>
-          <span class="game-badge">クイズ・学習</span>
-          <h2>小倉百人一首クイズ</h2>
-          <p>全100首の決まり字や上の句・下の句を楽しく覚えられるクイズゲームです。毎日のおみくじ機能付き！</p>
-        </div>
-        <span class="play-btn">このゲームで遊ぶ ▶</span>
-      </a>
-    </main>
+        <!-- ゲーム2：百人一首 -->
+        <a href="karuta.html" class="game-card" data-preview="karuta.html">
+          <div>
+            <span class="game-badge">クイズ・学習</span>
+            <h2>小倉百人一首クイズ</h2>
+            <p>全100首の決まり字や上の句・下の句を楽しく覚えられるクイズゲームです。毎日のおみくじ機能付き！</p>
+          </div>
+          <span class="play-btn">このゲームで遊ぶ ▶</span>
+        </a>
+      </main>
 
-    <section class="about-section">
-      <h3>このサイトについて</h3>
-      <p>「Hukasaのゲーム広場」は、Hukasaが制作したオリジナルのHTML5ミニゲームを公開している無料ゲームサイトです。インストール不要で、スマートフォンやパソコンのブラウザからすぐに遊べます。新しいゲームやアップデートも随時追加していく予定です。</p>
-    </section>
-
-    <!-- 広告スペース（一番下） -->
-    <div class="ad-container">
-      <!-- ▼ 広告コード（忍者AdMaxなど）はこの内側に貼り付けてください ▼ -->
-      <span>広告表示エリア（あとで広告コードを貼る場所）</span>
+      <section class="about-section">
+        <h3>このサイトについて</h3>
+        <p>「Hukasaのゲーム広場」は、Hukasaが制作したオリジナルのHTML5ミニゲームを公開している無料ゲームサイトです。インストール不要で、スマートフォンやパソコンのブラウザからすぐに遊べます。新しいゲームやアップデートも随時追加していく予定です。</p>
+      </section>
     </div>
 
-    <footer>
-      <p>&copy; 2026 Hukasaのゲーム広場</p>
-    </footer>
+    <!-- 右側：広告スペース -->
+    <aside class="ad-sidebar">
+      <div class="ad-container">
+        <!-- ▼ 広告コード（忍者AdMaxなど）はこの内側に貼り付けてください ▼ -->
+        <span>広告表示エリア<br>（あとで広告コードを貼る場所）</span>
+      </div>
+    </aside>
   </div>
+
+  <footer>
+    <p>&copy; 2026 Hukasaのゲーム広場</p>
+  </footer>
 
   <script>
     const bgContainer = document.getElementById('bg-preview-container');
