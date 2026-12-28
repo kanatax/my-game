@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>kanataのゲーム広場｜自作ミニゲームまとめ</title>
-  <meta name="description" content="kanataが制作したブラウザでそのまま遊べる無料ミニゲーム集です。スライムホッピングや小倉百人一首クイズなどを公開しています。">
+  <meta name="description" content="kanataが制作したブラウザでそのまま遊べる無料ミニゲーム集です。スライムホッピングや小倉百人一首クイズ、NEON OVERDRIVEなどを公開しています。">
   <style>
     * {
       box-sizing: border-box;
@@ -23,7 +23,6 @@
       overflow-x: hidden;
     }
 
-    /* 背景にゲームを表示するためのレイヤー */
     #bg-preview-container {
       position: fixed;
       top: 0;
@@ -49,7 +48,6 @@
       transform: scale(1.02);
     }
 
-    /* 全体のレイアウト（左：広告、右：メイン） */
     .page-layout {
       position: relative;
       z-index: 1;
@@ -63,7 +61,6 @@
       padding: 40px 24px 20px;
     }
 
-    /* 左側の広告スペース */
     .ad-sidebar {
       width: 300px;
       flex-shrink: 0;
@@ -109,7 +106,6 @@
       color: #546e7a;
     }
 
-    /* ゲームカード一覧 */
     .game-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -178,7 +174,6 @@
       opacity: 0.9;
     }
 
-    /* サイト説明エリア */
     .about-section {
       background: rgba(255, 255, 255, 0.85);
       border-radius: 14px;
@@ -205,7 +200,6 @@
       padding: 16px 0 24px;
     }
 
-    /* スマホなど画面が狭いときはゲームを先、広告を下に回す */
     @media (max-width: 900px) {
       .page-layout {
         flex-direction: column-reverse;
@@ -226,21 +220,17 @@
 </head>
 <body>
 
-  <!-- ホバー時の背景プレビュー用 -->
   <div id="bg-preview-container">
     <iframe id="bg-preview-frame" title="ゲーム背景プレビュー" tabindex="-1"></iframe>
   </div>
 
   <div class="page-layout">
-    <!-- 左側：広告スペース -->
     <aside class="ad-sidebar">
       <div class="ad-container">
-        <!-- ▼ 広告コード（忍者AdMaxなど）はこの内側に貼り付けてください ▼ -->
         <span>広告表示エリア<br>（あとで広告コードを貼る場所）</span>
       </div>
     </aside>
 
-    <!-- 右側：メインコンテンツ -->
     <div class="main-content">
       <header>
         <h1>kanataのゲーム広場</h1>
@@ -248,7 +238,6 @@
       </header>
 
       <main class="game-grid">
-        <!-- ゲーム1：スライムゲーム -->
         <a href="slime.html" class="game-card" data-preview="slime.html">
           <div>
             <span class="game-badge">アクション</span>
@@ -258,12 +247,20 @@
           <span class="play-btn">このゲームで遊ぶ ▶</span>
         </a>
 
-        <!-- ゲーム2：百人一首 -->
         <a href="karuta.html" class="game-card" data-preview="karuta.html">
           <div>
             <span class="game-badge">クイズ・学習</span>
             <h2>小倉百人一首クイズ</h2>
             <p>全100首の決まり字や上の句・下の句を楽しく覚えられるクイズゲームです。毎日のおみくじ機能付き！</p>
+          </div>
+          <span class="play-btn">このゲームで遊ぶ ▶</span>
+        </a>
+
+        <a href="NEON.html" class="game-card" data-preview="NEON.html">
+          <div>
+            <span class="game-badge">物理アクション</span>
+            <h2>NEON OVERDRIVE</h2>
+            <p>ボム大爆発・3分裂・FEVERモードで連鎖 destruction！下部のx10倍率ゲートを狙う爽快ドロップゲームです。</p>
           </div>
           <span class="play-btn">このゲームで遊ぶ ▶</span>
         </a>
