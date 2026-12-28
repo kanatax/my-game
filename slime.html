@@ -34,7 +34,6 @@
       width: 100%;
       height: 100%;
     }
-    /* 上部HUD：ダーク・グラスモーフィズム＆シャープ横一列 */
     .hud-wrap {
       position: absolute;
       top: 10px;
@@ -130,7 +129,6 @@
       font-weight: 700;
       backdrop-filter: blur(8px);
     }
-    /* スリムなボスHPバー */
     #boss-bar-wrap {
       position: absolute;
       top: 56px;
@@ -162,7 +160,6 @@
       background: linear-gradient(90deg, #f43f5e, #fb7185, #fda4af);
       transition: width 0.12s ease;
     }
-    /* 右下：シャープな「⬇ 急降下」ボタン */
     #dive-btn {
       position: absolute;
       right: 18px;
@@ -190,7 +187,6 @@
       transform: translateY(2px) scale(0.96);
       border-color: rgba(250, 204, 21, 0.95);
     }
-    /* ダークグラス・オーバーレイ＆カード */
     .overlay {
       position: absolute;
       inset: 0;
@@ -237,6 +233,30 @@
       cursor: pointer;
     }
     .btn-glass:active { background: rgba(51, 65, 85, 0.88); }
+    .btn-danger-outline {
+      background: rgba(136, 19, 55, 0.22);
+      color: #fda4af;
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-danger-outline:hover { background: rgba(159, 18, 57, 0.38); }
+    .btn-danger-outline:active { transform: translateY(1px); }
+    .btn-danger {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #ffffff;
+      border: 1px solid rgba(253, 164, 175, 0.45);
+      border-radius: 11px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+    }
+    .btn-danger:active { transform: translateY(1px); }
     #toast {
       position: absolute;
       top: 66px;
@@ -261,7 +281,6 @@
   <div id="game-container">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- 上部HUD（ダーク・グラスモーフィズム） -->
     <div class="hud-wrap" id="hud">
       <div class="hud-row">
         <div class="hud-chip">🏆 <span id="score-val">0</span></div>
@@ -285,14 +304,12 @@
       </div>
     </div>
 
-    <!-- ボスHPバー -->
     <div id="boss-bar-wrap" class="hidden">
       <span class="text-[11px] font-bold text-rose-300 whitespace-nowrap tracking-wide">👑 キングスライム</span>
       <div id="boss-hp-bg"><div id="boss-hp-fill"></div></div>
       <span id="boss-hp-text" class="text-[11px] font-bold text-rose-200 whitespace-nowrap">5/5</span>
     </div>
 
-    <!-- 右下：急降下ボタン -->
     <button id="dive-btn" class="hidden">
       <span style="font-size:20px;">⬇</span>
       <span>急降下</span>
@@ -300,7 +317,6 @@
 
     <div id="toast" class="hidden"></div>
 
-    <!-- タイトル画面 -->
     <div id="title-screen" class="overlay">
       <div class="panel">
         <div class="text-[10px] font-bold tracking-[0.22em] text-cyan-300/80 uppercase mb-1">Crystal Action Runner</div>
@@ -324,30 +340,28 @@
           <button id="open-skin-btn" class="btn-glass text-xs text-cyan-200">🎨 スキン</button>
           <button id="open-ach-btn" class="btn-glass text-xs text-purple-200">🏆 実績</button>
         </div>
-        <div class="text-[11px] text-slate-400 font-medium leading-relaxed bg-slate-900/45 border border-slate-800 rounded-xl p-2.5">
+        <div class="text-[11px] text-slate-400 font-medium leading-relaxed bg-slate-900/45 border border-slate-800 rounded-xl p-2.5 mb-3">
           タップ / Space でジャンプ（ベビ同行で3段ジャンプ）<br/>
           右下ボタン・下スワイプ・↓キーで急降下＆PERFECT
         </div>
-        <button id="open-reset-btn" class="mt-3 w-full text-[11px] font-bold text-rose-300/90 bg-rose-950/35 hover:bg-rose-950/55 border border-rose-500/35 rounded-xl py-2 transition-colors">🗑 データを初期化する</button>
+        <button id="open-reset-btn" class="btn-danger-outline w-full">🗑 データを初期化する</button>
       </div>
     </div>
 
-    <!-- データ初期化確認モーダル -->
-    <div id="reset-modal" class="overlay hidden" style="z-index: 55;">
-      <div class="panel" style="max-width: 360px;">
-        <div class="text-base font-black text-rose-300 mb-2">⚠️ データ初期化の確認</div>
-        <div class="text-xs text-slate-300 leading-relaxed mb-5 bg-slate-900/60 border border-slate-700/80 rounded-xl p-3">
-          ハイスコア・ダイヤ・スキン・ショップ強化・実績など、すべてのセーブデータを初期状態に戻します。<br/>
-          本当によろしいですか？（元に戻せません）
+    <div id="reset-modal" class="overlay hidden" style="z-index: 50;">
+      <div class="panel" style="max-width: 340px;">
+        <div class="text-lg font-black text-rose-300 mb-2">⚠️ データを初期化しますか？</div>
+        <div class="text-xs text-slate-300 leading-relaxed mb-4">
+          ベストスコア・ダイヤ・スキン・強化・実績・称号などのセーブデータがすべて初期状態に戻ります。<br/>
+          この操作は取り消せません。
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="cancel-reset-btn" class="btn-glass text-sm">キャンセル</button>
-          <button id="confirm-reset-btn" class="rounded-xl py-2.5 px-3 font-extrabold text-sm text-white bg-gradient-to-br from-rose-600 to-rose-700 border border-rose-400/50 shadow-lg active:translate-y-0.5 cursor-pointer">初期化する</button>
+          <button id="cancel-reset-btn" class="btn-glass text-xs">キャンセル</button>
+          <button id="confirm-reset-btn" class="btn-danger text-xs">初期化する</button>
         </div>
       </div>
     </div>
 
-    <!-- ゲームオーバー画面 -->
     <div id="gameover-screen" class="overlay hidden">
       <div class="panel">
         <div class="text-xs font-bold tracking-[0.2em] text-rose-400 uppercase mb-1">Result</div>
@@ -371,7 +385,6 @@
       </div>
     </div>
 
-    <!-- スキン画面 -->
     <div id="skin-screen" class="overlay hidden">
       <div class="panel">
         <div class="flex items-center justify-between mb-3">
@@ -383,7 +396,6 @@
       </div>
     </div>
 
-    <!-- ショップ画面 -->
     <div id="shop-screen" class="overlay hidden">
       <div class="panel">
         <div class="flex items-center justify-between mb-3">
@@ -395,7 +407,6 @@
       </div>
     </div>
 
-    <!-- 実績画面 -->
     <div id="ach-screen" class="overlay hidden">
       <div class="panel">
         <div class="flex items-center justify-between mb-3">
@@ -424,7 +435,6 @@
     window.addEventListener('resize', resize);
     resize();
 
-    // DOM要素
     const scoreVal = document.getElementById('score-val');
     const distVal = document.getElementById('dist-val');
     const gemsVal = document.getElementById('gems-val');
@@ -447,13 +457,12 @@
     const bossHpText = document.getElementById('boss-hp-text');
 
     const titleScreen = document.getElementById('title-screen');
+    const resetModal = document.getElementById('reset-modal');
     const gameoverScreen = document.getElementById('gameover-screen');
     const skinScreen = document.getElementById('skin-screen');
     const shopScreen = document.getElementById('shop-screen');
     const achScreen = document.getElementById('ach-screen');
-    const resetModal = document.getElementById('reset-modal');
 
-    // セーブデータ
     const SAVE_KEY = 'purupuru_slime_crystal_save_v1';
     const DEFAULT_SAVE = {
       bestScore: 0,
@@ -525,7 +534,6 @@
       toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 1800);
     }
 
-    // Web Audio API（スマホ対応アンロック＋3種切替BGM）
     let audioCtx = null, masterGain = null, soundOn = true, bgmInterval = null, bgmStep = 0;
 
     function unlockAudio() {
@@ -621,16 +629,15 @@
       else stopBGM();
     });
 
-    // ゲーム定数・バイオーム（落ち着いた大人向けダークファンタジー）
-    const BASE_SCROLL_SPEED = 3.1;
-    const MAX_NORMAL_SPEED = 4.7;
-    const SPEED_ACCEL_PER_METER = 0.00095;
+    const BASE_SCROLL_SPEED = 4.6;
+    const MAX_NORMAL_SPEED = 9.2;
+    const SPEED_ACCEL_PER_METER = 0.0045;
 
     const BIOMES = [
-      { dist: 0,    skyTop: [7, 26, 36],   skyBot: [15, 62, 69],  hill: [12, 46, 52],  edge: '#2dd4bf' }, // 翠玉の森
-      { dist: 300,  skyTop: [36, 22, 16],  skyBot: [92, 52, 24],  hill: [62, 34, 18],  edge: '#fbbf24' }, // 琥珀の渓谷
-      { dist: 650,  skyTop: [15, 13, 46],  skyBot: [49, 28, 92],  hill: [30, 18, 62],  edge: '#a78bfa' }, // 星降る神殿
-      { dist: 1000, skyTop: [5, 14, 38],   skyBot: [20, 42, 82],  hill: [12, 28, 56],  edge: '#38bdf8' }  // 蒼穹の王座
+      { dist: 0,    skyTop: [7, 26, 36],   skyBot: [15, 62, 69],  hill: [12, 46, 52],  edge: '#2dd4bf' },
+      { dist: 300,  skyTop: [36, 22, 16],  skyBot: [92, 52, 24],  hill: [62, 34, 18],  edge: '#fbbf24' },
+      { dist: 650,  skyTop: [15, 13, 46],  skyBot: [49, 28, 92],  hill: [30, 18, 62],  edge: '#a78bfa' },
+      { dist: 1000, skyTop: [5, 14, 38],   skyBot: [20, 42, 82],  hill: [12, 28, 56],  edge: '#38bdf8' }
     ];
     function lerp(a, b, t) { return a + (b - a) * t; }
     function rgbStr(a) { return `rgb(${Math.round(a[0])},${Math.round(a[1])},${Math.round(a[2])})`; }
@@ -889,7 +896,7 @@
       if (feverTimer > 0) {
         feverTimer--;
         if (feverTimer === 0) {
-          fever = 0; // 終了時に確実に0リセット
+          fever = 0;
           startBGM(boss.active ? 'boss' : 'normal');
         }
       }
@@ -971,7 +978,6 @@
         it.x -= speed;
         it.bob += 0.08;
         if (it.collected) continue;
-        // フィーバー中の自動磁石を削除：通常の磁石アイテム取得時のみ吸い寄せ（弱点クリスタルはボス戦補助のため維持）
         if ((magnetTimer > 0 || it.kind === 'weak') && Math.hypot(player.x - it.x, player.y - it.y) < (it.kind === 'weak' ? 115 : magRange)) {
           it.x += (player.x - it.x) * 0.16;
           it.y += (player.y - it.y) * 0.16;
@@ -981,7 +987,6 @@
           if (it.kind === 'gem') {
             const val = 1 + save.upgrades.gemMult;
             runGems += val; score += 20 + combo * 2; combo++;
-            // フィーバー中は次のフィーバーゲージに加算・引き継がない
             if (feverTimer <= 0) {
               fever += 6;
               if (fever >= feverThreshold) {
@@ -1082,7 +1087,6 @@
           player.isDiving = false;
         }
       }
-      // ボスのトゲ玉：非致死（軽いノックバック＋無敵点滅＋コンボ半減）
       for (const b of bossBullets) {
         b.x += b.vx; b.y += b.vy;
         b.rot = (b.rot || 0) + 0.14;
@@ -1100,7 +1104,6 @@
       }
       bossBullets = bossBullets.filter(b => !b.dead && b.x > -40 && b.y > -40 && b.y < height + 40);
 
-      // フィーバー中の落下防止「フィーバーライン」
       const feverLineY = height - 42;
       if (feverTimer > 0 && player.y + player.radius >= feverLineY && player.vy >= 0) {
         player.y = feverLineY - player.radius;
@@ -1148,7 +1151,6 @@
       badgeBonus.classList.toggle('hidden', bonusTimer <= 0);
     }
 
-    // ジェム・スリックなスライム描画（内部コア＆シャープなハイライト）
     function drawSlime(x, y, r, sx, sy, mainColor, coreColor, edgeColor, isFever, crown) {
       ctx.save();
       ctx.translate(x, y);
@@ -1182,19 +1184,16 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // 内部の発光コア
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.beginPath();
       ctx.arc(0, r * 0.12, r * 0.34, 0, Math.PI * 2);
       ctx.fill();
 
-      // シャープなハイライト
       ctx.fillStyle = 'rgba(255,255,255,0.68)';
       ctx.beginPath();
       ctx.ellipse(-r * 0.36, -r * 0.46, r * 0.24, r * 0.08, -0.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // クールな目
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.roundRect(-r * 0.38, -r * 0.06, r * 0.2, r * 0.28, r * 0.08);
@@ -1235,7 +1234,6 @@
       ctx.fillStyle = sg;
       ctx.fillRect(0, 0, width, height);
 
-      // オーロラ光（蒼穹の王座）
       if (bio.auroraFactor > 0.02) {
         ctx.save();
         ctx.globalAlpha = bio.auroraFactor * 0.35;
@@ -1254,7 +1252,6 @@
         ctx.restore();
       }
 
-      // 星空
       if (bio.starFactor > 0.02) {
         ctx.save();
         ctx.fillStyle = '#f8fafc';
@@ -1267,7 +1264,6 @@
         ctx.restore();
       }
 
-      // 微細な光粒子（空気感）
       ctx.save();
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       for (let i = 0; i < 16; i++) {
@@ -1277,7 +1273,6 @@
       }
       ctx.restore();
 
-      // 遠景のシルエット山脈
       ctx.fillStyle = rgbStr(bio.hill);
       ctx.beginPath();
       ctx.moveTo(0, height);
@@ -1289,7 +1284,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 浮遊遺跡・石造りブロック（発光エッジライン）
       for (const p of platforms) {
         const jx = p.crumbling && p.crumbleTimer > 0 && p.crumbleTimer <= 32 ? (Math.random() - 0.5) * 5 : 0;
         const bodyColor = p.type === 'bonus' ? '#422006' : (p.type === 'crumble' ? '#3b1d2e' : (p.type === 'moving' ? '#0f2f38' : '#1e293b'));
@@ -1301,7 +1295,6 @@
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // 発光エッジライン
         ctx.save();
         ctx.shadowColor = edgeColor;
         ctx.shadowBlur = 8;
@@ -1310,7 +1303,6 @@
         ctx.restore();
       }
 
-      // リング
       for (const rg of rings) {
         ctx.save();
         ctx.strokeStyle = rg.bonus && !rg.used ? `hsl(${(frameCount * 10) % 360}, 95%, 65%)` : (rg.used ? 'rgba(255,255,255,0.25)' : '#facc15');
@@ -1321,7 +1313,6 @@
         ctx.restore();
       }
 
-      // アイテム
       for (const it of items) {
         const by = it.y + Math.sin(it.bob) * 4;
         ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1332,7 +1323,6 @@
         else if (it.kind === 'weak') ctx.fillText('⭐', it.x, by);
       }
 
-      // トゲトゲ虫（ツヤ節ボディ・メタリックなトゲ・発光目・怒り眉・パタパタ足）
       for (const en of enemies) {
         ctx.save();
         ctx.translate(en.x, en.y);
@@ -1343,7 +1333,6 @@
         ctx.ellipse(9, en.r - 1 - legSwing * 0.5, 5, 3.2, 0.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // メタリックな背中のトゲ
         ctx.fillStyle = '#cbd5e1';
         ctx.strokeStyle = '#334155';
         ctx.lineWidth = 1.4;
@@ -1364,7 +1353,6 @@
         ctx.beginPath(); ctx.arc(0, 0, en.r, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.2; ctx.stroke();
 
-        // 発光する目＆怒り眉
         ctx.fillStyle = '#fef08a';
         ctx.shadowColor = '#facc15'; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.arc(-5.5, -1, 3.8, 0, Math.PI * 2); ctx.arc(5.5, -1, 3.8, 0, Math.PI * 2); ctx.fill();
@@ -1382,7 +1370,6 @@
         ctx.restore();
       }
 
-      // ボスのトゲ玉
       for (const b of bossBullets) {
         ctx.save();
         ctx.translate(b.x, b.y);
@@ -1412,7 +1399,6 @@
         ctx.restore();
       }
 
-      // 巨大ボス：キングスライム（宝石付き王冠・ロイヤルボディ・攻撃予兆）
       if (boss.active) {
         const r = 52;
         const wob = Math.sin(frameCount * 0.12) * 0.06;
@@ -1455,7 +1441,6 @@
           ctx.beginPath(); ctx.moveTo(-26, -14); ctx.lineTo(-8, -8); ctx.moveTo(26, -14); ctx.lineTo(8, -8); ctx.stroke();
         }
 
-        // 宝石（ルビー・サファイア・エメラルド）付き王冠
         ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(-28, -r * 0.72); ctx.lineTo(-34, -r * 1.18); ctx.lineTo(-14, -r * 0.96);
@@ -1467,13 +1452,11 @@
         ctx.restore();
       }
 
-      // ベビスライム追従
       if (hasBabySlime) {
         const bx = player.x - 38, by = player.y - 12 + Math.sin(frameCount * 0.14) * 5;
         drawSlime(bx, by, 13, 1, 1, babyGlowTimer > 0 ? 'rgba(250,204,21,0.92)' : 'rgba(52,211,153,0.88)', '#d1fae5', '#6ee7b7', false, false);
       }
 
-      // 残像＆コンボオーラ
       for (const ai of afterimages) {
         ctx.save(); ctx.globalAlpha = ai.life * 0.45;
         drawSlime(ai.x, ai.y, ai.r, ai.sx, ai.sy, `hsla(${ai.hue}, 90%, 65%, 0.7)`, '#ffffff', `hsl(${ai.hue}, 95%, 75%)`, false, false);
@@ -1489,13 +1472,11 @@
         ctx.restore();
       }
 
-      // プレイヤースライム
       const skin = getCurrentSkin();
       if (invulnTimer <= 0 || Math.floor(frameCount / 4) % 2 === 0) {
         drawSlime(player.x, player.y, player.radius, player.scaleX, player.scaleY, skin.main, skin.core, skin.edge, feverTimer > 0, skin.crown);
       }
 
-      // フィーバー中の落下防止「フィーバーライン」
       if (feverTimer > 0) {
         const fy = height - 42;
         ctx.save();
@@ -1512,7 +1493,6 @@
         ctx.restore();
       }
 
-      // 波紋・粒子・ポップアップ
       for (const r of ripples) {
         ctx.save(); ctx.globalAlpha = r.life; ctx.strokeStyle = r.color; ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r * 1.4, r.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -1555,6 +1535,21 @@
       gameoverScreen.classList.add('hidden'); titleScreen.classList.remove('hidden'); state = 'title'; refreshTitleUI();
     });
     diveBtn.addEventListener('click', e => { e.stopPropagation(); unlockAudio(); doDive(); });
+
+    document.getElementById('open-reset-btn').addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+    });
+    document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+    });
+    document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+      try { localStorage.removeItem(SAVE_KEY); } catch {}
+      save = structuredClone(DEFAULT_SAVE);
+      persistSave();
+      resetModal.classList.add('hidden');
+      refreshTitleUI();
+      showToast('🗑 データを初期化しました');
+    });
 
     let touchStartY = null;
     canvas.addEventListener('pointerdown', e => { unlockAudio(); if (state !== 'playing') return; touchStartY = e.clientY; doJump(); });
@@ -1653,24 +1648,6 @@
     }
     document.getElementById('open-ach-btn').onclick = () => { titleScreen.classList.add('hidden'); achScreen.classList.remove('hidden'); renderAchievements(); };
     document.getElementById('close-ach-btn').onclick = () => { achScreen.classList.add('hidden'); titleScreen.classList.remove('hidden'); };
-
-    // データ初期化モーダル制御
-    document.getElementById('open-reset-btn').onclick = () => {
-      unlockAudio();
-      resetModal.classList.remove('hidden');
-    };
-    document.getElementById('cancel-reset-btn').onclick = () => {
-      resetModal.classList.add('hidden');
-    };
-    document.getElementById('confirm-reset-btn').onclick = () => {
-      unlockAudio();
-      try { localStorage.removeItem(SAVE_KEY); } catch {}
-      save = structuredClone(DEFAULT_SAVE);
-      persistSave();
-      refreshTitleUI();
-      resetModal.classList.add('hidden');
-      showToast('データを初期化しました');
-    };
 
     window.onload = () => {
       refreshTitleUI();
