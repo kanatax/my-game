@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>リズムで叩け！鍛冶屋マスター v1.4</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #140b08;
+    font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    color: #fff3e0;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+  }
+  .ui-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 14px;
+    z-index: 10;
+  }
+  .hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hud-pill {
+    background: rgba(20, 10, 6, 0.78);
+    border: 1px solid rgba(255, 160, 64, 0.45);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    white-space: nowrap;
+  }
+  .hud-pill .val {
+    color: #ffca28;
+    font-variant-numeric: tabular-nums;
+  }
+  .btn-icon {
+    pointer-events: auto;
+    background: rgba(35, 18, 10, 0.85);
+    border: 1px solid rgba(255, 179, 71, 0.55);
+    color: #ffe0b2;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .btn-icon:active {
+    transform: scale(0.94);
+  }
+  .heat-wrap {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 340px;
+  }
+  .heat-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #ffab40;
+    white-space: nowrap;
+  }
+  .heat-bar {
+    flex: 1;
+    height: 10px;
+    background: rgba(0,0,0,0.65);
+    border: 1px solid rgba(255, 145, 0, 0.45);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .heat-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff6d00, #ffab00, #fff176);
+    transition: width 0.12s ease-out;
+  }
+  .fever-active .heat-fill {
+    background: linear-gradient(90deg, #ff1744, #ff9100, #ffff8d);
+    box-shadow: 0 0 12px #ff3d00;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(40,18,8,0.88), rgba(14,6,3,0.96));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 30;
+    pointer-events: auto;
+  }
+  .overlay.hidden {
+    display: none;
+  }
+  .card {
+    width: 100%;
+    max-width: 440px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #2b150c, #1b0d07);
+    border: 2px solid #d97706;
+    border-radius: 18px;
+    padding: 20px 18px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,215,128,0.25);
+    text-align: center;
+  }
+  .title-logo {
+    font-size: 26px;
+    font-weight: 900;
+    background: linear-gradient(180deg, #fff8e1, #ffb300, #e65100);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 2px 12px rgba(255,109,0,0.35);
+    margin-bottom: 4px;
+  }
+  .sub-title {
+    font-size: 12px;
+    color: #ffcc80;
+    margin-bottom: 14px;
+    opacity: 0.9;
+  }
+  .equip-box {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(255, 179, 71, 0.35);
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    gap: 10px;
+  }
+  .equip-svg {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+  }
+  .equip-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .equip-name {
+    font-size: 13px;
+    font-weight: 800;
+    color: #ffe082;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .equip-meta {
+    font-size: 11px;
+    color: #ffab40;
+  }
+  .steel-selector {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .steel-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,160,64,0.3);
+    border-radius: 10px;
+    padding: 8px 6px;
+    color: #ffe0b2;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+  .steel-btn.selected {
+    background: rgba(255, 111, 0, 0.25);
+    border-color: #ffca28;
+    box-shadow: 0 0 10px rgba(255, 179, 0, 0.35);
+  }
+  .steel-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .steel-name {
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+  }
+  .steel-desc {
+    font-size: 10px;
+    color: #d7ccc8;
+    margin-top: 2px;
+  }
+  .btn-main {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ff9800, #e65100);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #8d2f00, 0 6px 18px rgba(255,109,0,0.4);
+    margin-bottom: 10px;
+    transition: transform 0.08s;
+  }
+  .btn-main:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #8d2f00;
+  }
+  .btn-battle {
+    background: linear-gradient(180deg, #ef5350, #b71c1c);
+    box-shadow: 0 4px 0 #6a0f0f, 0 6px 18px rgba(239,83,80,0.35);
+  }
+  .btn-battle:active {
+    box-shadow: 0 2px 0 #6a0f0f;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .btn-sub {
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 179, 71, 0.45);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffe0b2;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-danger {
+    color: #ff8a80;
+    border-color: rgba(255, 82, 82, 0.45);
+  }
+  .rarity-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 900;
+    margin-bottom: 6px;
+  }
+  .r-C { background: #546e7a; color: #eceff1; }
+  .r-R { background: #1e88e5; color: #e3f2fd; }
+  .r-SR { background: #8e24aa; color: #f3e5f5; }
+  .r-SSR { background: linear-gradient(90deg, #f59e0b, #fbbf24); color: #3e2723; }
+  .r-LR { background: linear-gradient(90deg, #ff1744, #ffea00, #00e5ff); color: #1a1a1a; }
+  .result-svg {
+    width: 112px;
+    height: 112px;
+    margin: 6px auto;
+    display: block;
+    filter: drop-shadow(0 0 12px rgba(255, 179, 0, 0.55));
+  }
+  .new-tag {
+    display: inline-block;
+    background: #ff1744;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .list-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .zukan-item {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(255, 160, 64, 0.28);
+    border-radius: 10px;
+    padding: 8px 4px;
+    font-size: 10px;
+  }
+  .zukan-item.locked {
+    opacity: 0.45;
+  }
+  .zukan-item svg {
+    width: 48px;
+    height: 48px;
+    display: block;
+    margin: 0 auto 4px;
+  }
+  .mission-item {
+    background: rgba(0,0,0,0.38);
+    border: 1px solid rgba(255,160,64,0.28);
+    border-radius: 10px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+    gap: 8px;
+  }
+  .mission-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: #ffe082;
+  }
+  .mission-desc {
+    font-size: 10px;
+    color: #d7ccc8;
+  }
+  .btn-claim {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: none;
+    background: #ff9800;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-claim:disabled {
+    background: #4e342e;
+    color: #a1887f;
+    cursor: default;
+  }
+  /* Battle overlay */
+  .battle-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .battle-stage {
+    position: relative;
+    height: 220px;
+    border-radius: 14px;
+    background: radial-gradient(circle at 50% 65%, #3e1f14, #140905);
+    border: 2px solid rgba(255, 111, 0, 0.45);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    margin-bottom: 10px;
+  }
+  .battle-stage.telegraph {
+    border-color: #ff1744;
+    box-shadow: inset 0 0 36px rgba(255, 23, 68, 0.65);
+  }
+  .battle-stage.stunned {
+    border-color: #ffea00;
+    box-shadow: inset 0 0 28px rgba(255, 234, 0, 0.45);
+  }
+  .enemy-svg-wrap {
+    width: 120px;
+    height: 120px;
+    transition: transform 0.08s;
+  }
+  .enemy-svg-wrap.hit {
+    transform: scale(0.88) rotate(-6deg);
+    filter: brightness(2.2);
+  }
+  .enemy-alert {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ff1744;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 3px 12px;
+    border-radius: 999px;
+    animation: pulseAlert 0.25s infinite alternate;
+    display: none;
+  }
+  .enemy-alert.show {
+    display: block;
+  }
+  @keyframes pulseAlert {
+    from { transform: translateX(-50%) scale(1); }
+    to { transform: translateX(-50%) scale(1.1); }
+  }
+  .hp-bar {
+    width: 82%;
+    height: 12px;
+    background: rgba(0,0,0,0.7);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .hp-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ff1744, #ff9100);
+    transition: width 0.08s;
+  }
+  .slash-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 12px #ff3d00;
+    opacity: 0;
+  }
+  .slash-fx.pop {
+    animation: slashPop 0.28s ease-out forwards;
+  }
+  @keyframes slashPop {
+    0% { opacity: 1; transform: scale(0.75) translateY(0); }
+    100% { opacity: 0; transform: scale(1.25) translateY(-28px); }
+  }
+  .ult-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .ult-bar {
+    flex: 1;
+    height: 12px;
+    background: rgba(0,0,0,0.65);
+    border: 1px solid rgba(255, 193, 7, 0.5);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .ult-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff6d00, #ffea00);
+    transition: width 0.1s;
+  }
+  .btn-ult {
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: none;
+    background: #4e342e;
+    color: #a1887f;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: not-allowed;
+  }
+  .btn-ult.ready {
+    background: linear-gradient(90deg, #ff1744, #ff9100);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 0 14px #ff3d00;
+    animation: ultPulse 0.45s infinite alternate;
+  }
+  @keyframes ultPulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+  .battle-log {
+    font-size: 11px;
+    color: #ffcc80;
+    min-height: 18px;
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div class="ui-layer" id="hudLayer">
+  <div>
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-pill">SCORE <span class="val" id="hudScore">0</span></div>
+        <div class="hud-pill">COMBO <span class="val" id="hudCombo">0</span></div>
+        <div class="hud-pill">残 <span class="val" id="hudLeft">15</span></div>
+      </div>
+      <div class="hud-group">
+        <button class="btn-icon" id="btnBgm">BGM: ON</button>
+      </div>
+    </div>
+    <div class="heat-wrap" id="heatWrap">
+      <div class="heat-label" id="heatLabel">HEAT</div>
+      <div class="heat-bar"><div class="heat-fill" id="heatFill"></div></div>
+    </div>
+  </div>
+  <div style="text-align:center;font-size:12px;color:#ffcc80;text-shadow:0 1px 4px #000;opacity:0.85;">
+    タップ / クリック / Space で鍛造！
+  </div>
+</div>
+
+<!-- Title Overlay -->
+<div class="overlay" id="titleOverlay">
+  <div class="card">
+    <div class="title-logo">リズムで叩け！鍛冶屋マスター</div>
+    <div class="sub-title">v1.4 - BPM120完全同期＆パリィ搭載バトル</div>
+
+    <div class="equip-box" id="equipBox">
+      <div class="equip-svg" id="equipSvg"></div>
+      <div class="equip-info">
+        <div class="equip-name" id="equipName">未装備（まずは鍛造しよう！）</div>
+        <div class="equip-meta" id="equipMeta">ATK 0</div>
+      </div>
+    </div>
+
+    <div style="font-size:11px;color:#ffcc80;text-align:left;margin-bottom:4px;font-weight:700;">使用する玉鋼を選択</div>
+    <div class="steel-selector" id="steelSelector"></div>
+
+    <button class="btn-main" id="btnStart">🔨 鍛造スタート</button>
+    <button class="btn-main btn-battle" id="btnOpenBattle">⚔ 試し斬りバトル</button>
+
+    <div class="btn-row">
+      <button class="btn-sub" id="btnZukan">📖 図鑑</button>
+      <button class="btn-sub" id="btnMission">🎯 ミッション</button>
+      <button class="btn-sub btn-danger" id="btnReset">🗑 リセット</button>
+    </div>
+  </div>
+</div>
+
+<!-- Result Overlay -->
+<div class="overlay hidden" id="resultOverlay">
+  <div class="card">
+    <div class="rarity-badge" id="resRarity">C</div>
+    <div style="font-size:20px;font-weight:900;color:#ffe082;" id="resName">鉄の剣</div>
+    <div class="result-svg" id="resSvg"></div>
+    <div style="font-size:14px;font-weight:800;color:#ffab40;margin-bottom:6px;">
+      ATK <span id="resAtk">0</span> ／ SCORE <span id="resScore">0</span>
+    </div>
+    <div style="font-size:11px;color:#d7ccc8;margin-bottom:14px;" id="resSub"></div>
+    <button class="btn-main" id="btnRetry">🔨 もう一度鍛造</button>
+    <button class="btn-main btn-battle" id="btnResultBattle">⚔ この武器で試し斬り</button>
+    <button class="btn-sub" style="width:100%;margin-top:4px;" id="btnResultHome">タイトルへ戻る</button>
+  </div>
+</div>
+
+<!-- Zukan Overlay -->
+<div class="overlay hidden" id="zukanOverlay">
+  <div class="card">
+    <div style="font-size:18px;font-weight:900;color:#ffe082;">📖 武器図鑑 (<span id="zukanCount">0</span>/15)</div>
+    <div class="list-grid" id="zukanGrid"></div>
+    <button class="btn-sub" style="width:100%;" id="btnCloseZukan">閉じる</button>
+  </div>
+</div>
+
+<!-- Mission Overlay -->
+<div class="overlay hidden" id="missionOverlay">
+  <div class="card">
+    <div style="font-size:18px;font-weight:900;color:#ffe082;margin-bottom:10px;">🎯 ミッション</div>
+    <div id="missionList"></div>
+    <button class="btn-sub" style="width:100%;margin-top:8px;" id="btnCloseMission">閉じる</button>
+  </div>
+</div>
+
+<!-- Battle Overlay -->
+<div class="overlay hidden" id="battleOverlay">
+  <div class="card">
+    <div class="battle-hud">
+      <div style="color:#ffca28;">残り <span id="battleTime">15.0</span>s</div>
+      <div style="color:#ff8a80;">討伐 <span id="battleKills">0</span></div>
+      <div style="color:#80d8ff;">COMBO <span id="battleCombo">0</span></div>
+    </div>
+
+    <div class="battle-stage" id="battleStage">
+      <div class="enemy-alert" id="enemyAlert">⚠ 攻撃予兆！今だ！</div>
+      <div style="font-size:13px;font-weight:900;color:#ffe082;margin-bottom:4px;" id="enemyName">翠スライム</div>
+      <div class="enemy-svg-wrap" id="enemySvg"></div>
+      <div class="hp-bar"><div class="hp-fill" id="enemyHpFill"></div></div>
+      <div style="font-size:11px;color:#ffcc80;margin-top:3px;" id="enemyHpText">HP 0 / 0</div>
+      <div class="slash-fx" id="slashFx"></div>
+    </div>
+
+    <div class="ult-wrap">
+      <div style="font-size:11px;font-weight:900;color:#ffca28;">奥義</div>
+      <div class="ult-bar"><div class="ult-fill" id="ultFill"></div></div>
+      <button class="btn-ult" id="btnUlt" disabled>🔥 奥義発動</button>
+    </div>
+
+    <div class="battle-log" id="battleLog">タップ / Space で斬撃！赤く光ったらパリィ！</div>
+    <button class="btn-sub" style="width:100%;" id="btnExitBattle">撤退してタイトルへ</button>
+  </div>
+</div>
+
+<script>
+const SAVE_KEY = "blacksmith_master_save_v14";
+const TOTAL_STRIKES = 15;
+const BPM = 120;
+const BEAT_SEC = 60 / BPM;
+
+const STEELS = [
+  { id: "normal", name: "並の玉鋼", desc: "最大SRまで（無限）", maxR: "SR", bonus: 1.0, infinite: true },
+  { id: "copper", name: "赤銅の玉鋼", desc: "最大SSRまで・ATK1.15倍", maxR: "SSR", bonus: 1.15 },
+  { id: "silver", name: "白銀の玉鋼", desc: "低確率で伝説・ATK1.3倍", maxR: "LR", bonus: 1.3 },
+  { id: "divine", name: "神代の玉鋼", desc: "伝説が出やすい・ATK1.6倍", maxR: "LR", bonus: 1.6 }
+];
+
+const RARITY_ORDER = ["C", "R", "SR", "SSR", "LR"];
+const RARITY_LABEL = { C: "C", R: "R", SR: "SR", SSR: "SSR", LR: "伝説" };
+
+const WEAPONS = [
+  { id: "w1", name: "鉄の短剣", type: "dagger", minR: "C", base: 20, color: "#90a4ae", steel: "normal" },
+  { id: "w2", name: "鍛冶屋の片手剣", type: "sword", minR: "C", base: 28, color: "#b0bec5", steel: "normal" },
+  { id: "w3", name: "木こりの斧", type: "axe", minR: "C", base: 34, color: "#a1887f", steel: "normal" },
+  { id: "w4", name: "青銅の槍", type: "spear", minR: "R", base: 42, color: "#cd7f32", steel: "normal" },
+  { id: "w5", name: "打刀・黒鉄", type: "katana", minR: "R", base: 52, color: "#78909c", steel: "normal" },
+  { id: "w6", name: "赤銅の大剣", type: "great", minR: "SR", base: 68, color: "#ff7043", steel: "copper" },
+  { id: "w7", name: "炎の双斧", type: "axe", minR: "SR", base: 76, color: "#ff5722", steel: "copper" },
+  { id: "w8", name: "紅蓮の長槍", type: "spear", minR: "SR", base: 85, color: "#e53935", steel: "copper" },
+  { id: "w9", name: "銀光の細剣", type: "sword", minR: "SR", base: 94, color: "#e0f7fa", steel: "silver" },
+  { id: "w10", name: "月影の名刀", type: "katana", minR: "SSR", base: 118, color: "#80d8ff", steel: "silver" },
+  { id: "w11", name: "雷霆の戦斧", type: "axe", minR: "SSR", base: 132, color: "#ffea00", steel: "silver" },
+  { id: "w12", name: "星屑の破邪槍", type: "spear", minR: "SSR", base: 145, color: "#b388ff", steel: "divine" },
+  { id: "w13", name: "天照の太刀", type: "katana", minR: "LR", base: 185, color: "#ffd54f", steel: "divine" },
+  { id: "w14", name: "神龍の大剣", type: "great", minR: "LR", base: 205, color: "#ff1744", steel: "divine" },
+  { id: "w15", name: "創世の聖剣", type: "sword", minR: "LR", base: 230, color: "#00e5ff", steel: "divine" }
+];
+
+const PREFIXES = {
+  C: ["素朴な", "荒削りの", "実用的な"],
+  R: ["業物の", "鋭利な", "堅牢な"],
+  SR: ["炎の", "疾風の", "剛力の", "閃光の"],
+  SSR: ["龍殺しの", "覇王の", "紅蓮の", "月華の"],
+  LR: ["伝説の", "神話の", "創世の", "天翔る"]
+};
+
+const MISSIONS = [
+  { id: "m1", title: "初鍛造", desc: "武器を1回鍛造する", key: "forged", goal: 1, reward: { copper: 2 } },
+  { id: "m2", title: "魂の打撃", desc: "JUSTを累計5回出す", key: "justs", goal: 5, reward: { copper: 2 } },
+  { id: "m3", title: "連続の極み", desc: "コンボ5回以上を達成", key: "maxCombo", goal: 5, reward: { silver: 1 } },
+  { id: "m4", title: "紅蓮の覚醒", desc: "フィーバーを1回発動", key: "fevers", goal: 1, reward: { silver: 2 } },
+  { id: "m5", title: "初討伐", desc: "試し斬りで魔物を3体倒す", key: "kills", goal: 3, reward: { copper: 2, silver: 1 } },
+  { id: "m6", title: "刀匠への道", desc: "図鑑を5種類埋める", key: "zukan", goal: 5, reward: { divine: 1 } },
+  { id: "m7", title: "伝説の鍛冶師", desc: "JUSTを累計25回出す", key: "justs", goal: 25, reward: { divine: 2 } }
+];
+
+const ENEMIES = [
+  { name: "翠スライム", hp: 120, type: "slime", drop: "copper" },
+  { name: "山ゴブリン", hp: 220, type: "goblin", drop: "copper" },
+  { name: "鉄甲ゴーレム", hp: 380, type: "golem", drop: "silver" },
+  { name: "紅蓮の炎鬼", hp: 560, type: "oni", drop: "silver" },
+  { name: "古竜イグニス", hp: 850, type: "dragon", drop: "divine" }
+];
+
+function defaultSave() {
+  return {
+    bestScore: 0,
+    selectedSteel: "normal",
+    steels: { copper: 1, silver: 0, divine: 0 },
+    zukan: {},
+    stats: { forged: 0, justs: 0, maxCombo: 0, fevers: 0, kills: 0 },
+    claimed: {},
+    equipped: null
+  };
+}
+
+let saveData = loadSave();
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaultSave();
+    const d = JSON.parse(raw);
+    return {
+      ...defaultSave(),
+      ...d,
+      steels: { ...defaultSave().steels, ...(d.steels || {}) },
+      stats: { ...defaultSave().stats, ...(d.stats || {}) },
+      zukan: d.zukan || {},
+      claimed: d.claimed || {}
+    };
+  } catch (e) {
+    return defaultSave();
+  }
+}
+function persistSave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+}
+
+function getWeaponSvg(type, color = "#ffd54f") {
+  if (type === "katana") {
+    return `<svg viewBox="0 0 100 100"><path d="M18 82 L76 22 Q86 14 88 12 Q84 26 78 32 L26 86 Z" fill="${color}" stroke="#fff" stroke-width="2"/><rect x="19" y="70" width="16" height="6" rx="2" transform="rotate(45 27 73)" fill="#d97706"/><path d="M10 90 L24 76 L28 80 L14 94 Z" fill="#3e2723" stroke="#ffca28" stroke-width="1.5"/></svg>`;
+  }
+  if (type === "axe") {
+    return `<svg viewBox="0 0 100 100"><rect x="46" y="18" width="8" height="72" rx="3" fill="#6d4c41" stroke="#3e2723" stroke-width="2"/><path d="M50 22 Q84 14 86 42 Q76 58 50 50 Z" fill="${color}" stroke="#fff" stroke-width="2"/><path d="M50 22 Q16 14 14 42 Q24 58 50 50 Z" fill="${color}" stroke="#fff" stroke-width="2"/></svg>`;
+  }
+  if (type === "spear") {
+    return `<svg viewBox="0 0 100 100"><line x1="16" y1="88" x2="72" y2="28" stroke="#8d6e63" stroke-width="7" stroke-linecap="round"/><polygon points="88,12 62,24 76,38" fill="${color}" stroke="#fff" stroke-width="2"/></svg>`;
+  }
+  if (type === "great") {
+    return `<svg viewBox="0 0 100 100"><polygon points="84,14 58,22 28,62 38,72 78,42" fill="${color}" stroke="#fff" stroke-width="2"/><rect x="18" y="60" width="28" height="9" rx="3" transform="rotate(45 32 64)" fill="#f59e0b"/><path d="M12 88 L26 74 L32 80 L18 94 Z" fill="#3e2723"/></svg>`;
+  }
+  return `<svg viewBox="0 0 100 100"><polygon points="82,18 64,22 30,62 38,70 78,36" fill="${color}" stroke="#fff" stroke-width="2"/><rect x="20" y="60" width="24" height="7" rx="2" transform="rotate(45 32 63)" fill="#ffb300"/><path d="M14 86 L28 72 L32 76 L18 90 Z" fill="#4e342e"/></svg>`;
+}
+
+function getEnemySvg(type) {
+  if (type === "slime") {
+    return `<svg viewBox="0 0 120 120"><defs><radialGradient id="slg" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#a5d6a7"/><stop offset="60%" stop-color="#2e7d32"/><stop offset="100%" stop-color="#1b5e20"/></radialGradient></defs><path d="M22 86 Q18 32 60 28 Q102 32 98 86 Q96 102 60 102 Q24 102 22 86 Z" fill="url(#slg)" stroke="#c8e6c9" stroke-width="3"/><ellipse cx="44" cy="64" rx="6" ry="9" fill="#111"/><ellipse cx="76" cy="64" rx="6" ry="9" fill="#111"/><circle cx="46" cy="61" r="2.2" fill="#fff"/><circle cx="78" cy="61" r="2.2" fill="#fff"/><path d="M46 79 Q60 88 74 79" fill="none" stroke="#1b5e20" stroke-width="4" stroke-linecap="round"/></svg>`;
+  }
+  if (type === "goblin") {
+    return `<svg viewBox="0 0 120 120"><polygon points="18,46 38,38 34,62" fill="#558b2f" stroke="#c5e1a5" stroke-width="2"/><polygon points="102,46 82,38 86,62" fill="#558b2f" stroke="#c5e1a5" stroke-width="2"/><circle cx="60" cy="60" r="34" fill="#689f38" stroke="#dcedc8" stroke-width="3"/><polygon points="40,52 54,58 40,64" fill="#ffeb3b"/><polygon points="80,52 66,58 80,64" fill="#ffeb3b"/><path d="M42 78 L52 72 L60 80 L68 72 L78 78" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`;
+  }
+  if (type === "golem") {
+    return `<svg viewBox="0 0 120 120"><polygon points="34,24 86,24 102,56 88,98 32,98 18,56" fill="#546e7a" stroke="#cfd8dc" stroke-width="3"/><polygon points="44,36 76,36 86,58 76,84 44,84 34,58" fill="#37474f"/><rect x="42" y="52" width="14" height="8" rx="2" fill="#ffab00"/><rect x="64" y="52" width="14" height="8" rx="2" fill="#ffab00"/><rect x="46" y="72" width="28" height="6" rx="2" fill="#ff6d00"/></svg>`;
+  }
+  if (type === "oni") {
+    return `<svg viewBox="0 0 120 120"><polygon points="32,14 48,38 30,44" fill="#fff8e1" stroke="#ffab00" stroke-width="2"/><polygon points="88,14 72,38 90,44" fill="#fff8e1" stroke="#ffab00" stroke-width="2"/><circle cx="60" cy="66" r="34" fill="#c62828" stroke="#ff8a80" stroke-width="3"/><path d="M38 56 L56 62 M82 56 L64 62" stroke="#ffea00" stroke-width="5" stroke-linecap="round"/><path d="M40 82 Q60 96 80 82" fill="#212121" stroke="#fff" stroke-width="2"/><polygon points="46,82 50,90 54,82" fill="#fff"/><polygon points="66,82 70,90 74,82" fill="#fff"/></svg>`;
+  }
+  return `<svg viewBox="0 0 120 120"><defs><linearGradient id="drg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff6d00"/><stop offset="50%" stop-color="#d50000"/><stop offset="100%" stop-color="#4a148c"/></linearGradient></defs><polygon points="10,24 44,44 26,76" fill="#bf360c" stroke="#ffab40" stroke-width="2"/><polygon points="110,24 76,44 94,76" fill="#bf360c" stroke="#ffab40" stroke-width="2"/><polygon points="60,16 86,44 76,94 44,94 34,44" fill="url(#drg)" stroke="#ffd54f" stroke-width="3"/><polygon points="44,50 56,56 44,60" fill="#ffea00"/><polygon points="76,50 64,56 76,60" fill="#ffea00"/><path d="M48 76 L60 88 L72 76" fill="none" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg>`;
+}
+
+// Canvas setup
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Audio Engine
+let audioCtx = null;
+let bgmEnabled = true;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playHitSound(grade, fever) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  if (grade === "MISS") {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+    return;
+  }
+
+  // Bandpass noise attack
+  const bufSize = Math.floor(audioCtx.sampleRate * 0.045);
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(grade === "JUST" ? 2800 : 1800, now);
+  bp.Q.value = 1.4;
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(grade === "JUST" ? 0.35 : 0.2, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  noise.connect(bp).connect(ng).connect(audioCtx.destination);
+  noise.start(now);
+
+  // Low body thud
+  const low = audioCtx.createOscillator();
+  const lg = audioCtx.createGain();
+  low.type = "sine";
+  low.frequency.setValueAtTime(grade === "JUST" ? 190 : 150, now);
+  low.frequency.exponentialRampToValueAtTime(65, now + 0.11);
+  lg.gain.setValueAtTime(0.32, now);
+  lg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+  low.connect(lg).connect(audioCtx.destination);
+  low.start(now);
+  low.stop(now + 0.13);
+
+  // Metallic ringing overtones
+  const baseF = grade === "JUST" ? (fever ? 1180 : 1040) : 760;
+  const ratios = grade === "JUST" ? [1, 1.503, 2.756] : [1, 1.49];
+  ratios.forEach((r, idx) => {
+    const o = audioCtx.createOscillator();
+    const og = audioCtx.createGain();
+    o.type = idx === 0 ? "triangle" : "sine";
+    o.frequency.setValueAtTime(baseF * r, now);
+    const dur = grade === "JUST" ? 0.42 / (idx + 1) + 0.12 : 0.22;
+    og.gain.setValueAtTime((grade === "JUST" ? 0.22 : 0.12) / (idx + 1), now);
+    og.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    o.connect(og).connect(audioCtx.destination);
+    o.start(now);
+    o.stop(now + dur + 0.02);
+  });
+}
+
+function playTaiko(time, strong) {
+  if (!bgmEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(strong ? 128 : 96, time);
+  osc.frequency.exponentialRampToValueAtTime(42, time + 0.16);
+  g.gain.setValueAtTime(strong ? 0.28 : 0.18, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(time);
+  osc.stop(time + 0.19);
+}
+
+function playHyoshigi(time, vol = 0.14) {
+  if (!bgmEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(2100, time);
+  osc.frequency.exponentialRampToValueAtTime(1450, time + 0.045);
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(time);
+  osc.stop(time + 0.06);
+}
+
+function playShamisen(time, freq) {
+  if (!bgmEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "sawtooth";
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(1600, time);
+  lp.frequency.exponentialRampToValueAtTime(420, time + 0.14);
+  osc.frequency.setValueAtTime(freq, time);
+  g.gain.setValueAtTime(0.075, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+  osc.connect(lp).connect(g).connect(audioCtx.destination);
+  osc.start(time);
+  osc.stop(time + 0.17);
+}
+
+function playBattleSlash(parry = false, ult = false) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = ult ? "sawtooth" : (parry ? "triangle" : "sine");
+  osc.frequency.setValueAtTime(ult ? 660 : (parry ? 1320 : 480), now);
+  osc.frequency.exponentialRampToValueAtTime(ult ? 110 : (parry ? 2200 : 120), now + (ult ? 0.3 : 0.11));
+  g.gain.setValueAtTime(ult ? 0.25 : 0.18, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + (ult ? 0.32 : 0.12));
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + (ult ? 0.34 : 0.14));
+}
+
+// Game State
+let state = "title";
+let score = 0;
+let combo = 0;
+let maxCombo = 0;
+let strikesDone = 0;
+let strikesLeft = TOTAL_STRIKES;
+let heat = 0;
+let fever = false;
+let feverTimer = 0;
+let shake = 0;
+let beatPulse = 0;
+let hammerSwing = 0;
+let countText = "";
+
+let embers = [];
+let rings = [];
+let sparks = [];
+let shockwaves = [];
+let popups = [];
+
+let schedTimer = null;
+let nextBeatTime = 0;
+let beatIndex = 0;
+let spawnedNotes = 0;
+const PENTA = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+
+function initEmbers() {
+  embers = [];
+  for (let i = 0; i < 42; i++) {
+    embers.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 1 + Math.random() * 2.5,
+      vy: 20 + Math.random() * 45,
+      vx: (Math.random() - 0.5) * 20,
+      a: 0.25 + Math.random() * 0.65
+    });
+  }
+}
+initEmbers();
+
+function spawnSparks(x, y, count, col) {
+  for (let i = 0; i < count; i++) {
+    const ang = -Math.PI * 0.95 + Math.random() * Math.PI * 0.9;
+    const spd = 120 + Math.random() * 340;
+    sparks.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 60,
+      life: 0.35 + Math.random() * 0.35,
+      maxLife: 0.7,
+      color: col,
+      size: 2 + Math.random() * 3
+    });
+  }
+}
+
+function addPopup(text, color, yOffset = 0) {
+  popups.push({ text, color, x: W / 2, y: H * 0.42 + yOffset, life: 0.65, maxLife: 0.65 });
+}
+
+function updateHud() {
+  document.getElementById("hudScore").textContent = score;
+  document.getElementById("hudCombo").textContent = combo;
+  document.getElementById("hudLeft").textContent = Math.max(0, strikesLeft);
+  document.getElementById("heatFill").style.width = `${Math.min(100, heat)}%`;
+  const hw = document.getElementById("heatWrap");
+  if (fever) {
+    hw.classList.add("fever-active");
+    document.getElementById("heatLabel").textContent = "🔥FEVER!";
+  } else {
+    hw.classList.remove("fever-active");
+    document.getElementById("heatLabel").textContent = "HEAT";
+  }
+}
+
+function stopScheduler() {
+  if (schedTimer) {
+    clearInterval(schedTimer);
+    schedTimer = null;
+  }
+}
+
+function startGame() {
+  ensureAudio();
+  document.getElementById("titleOverlay").classList.add("hidden");
+  document.getElementById("resultOverlay").classList.add("hidden");
+
+  const st = saveData.selectedSteel;
+  if (st !== "normal" && (!saveData.steels[st] || saveData.steels[st] <= 0)) {
+    saveData.selectedSteel = "normal";
+  }
+  if (saveData.selectedSteel !== "normal") {
+    saveData.steels[saveData.selectedSteel]--;
+    persistSave();
+  }
+
+  state = "playing";
+  score = 0;
+  combo = 0;
+  maxCombo = 0;
+  strikesDone = 0;
+  strikesLeft = TOTAL_STRIKES;
+  heat = 0;
+  fever = false;
+  feverTimer = 0;
+  rings = [];
+  sparks = [];
+  shockwaves = [];
+  popups = [];
+  countText = "3";
+  updateHud();
+
+  beatIndex = 0;
+  spawnedNotes = 0;
+  nextBeatTime = audioCtx.currentTime + 0.15;
+
+  stopScheduler();
+  schedTimer = setInterval(() => {
+    if (state !== "playing" || !audioCtx) return;
+    while (nextBeatTime < audioCtx.currentTime + 0.25) {
+      const bi = beatIndex;
+      const t = nextBeatTime;
+
+      if (bi < 4) {
+        playHyoshigi(t, bi === 3 ? 0.22 : 0.14);
+        const labels = ["3", "2", "1", "鍛造開始！"];
+        setTimeout(() => { if (state === "playing") countText = labels[bi]; }, Math.max(0, (t - audioCtx.currentTime) * 1000));
+      } else {
+        setTimeout(() => {
+          if (state === "playing") {
+            countText = "";
+            beatPulse = 1.0;
+          }
+        }, Math.max(0, (t - audioCtx.currentTime) * 1000));
+
+        const step = (bi - 4) % 4;
+        if (step === 0 || step === 2) playTaiko(t, step === 0);
+        else playHyoshigi(t, 0.1);
+
+        const noteFreq = PENTA[(bi + (fever ? 2 : 0)) % PENTA.length] * (fever ? 1.5 : 1.0);
+        playShamisen(t, noteFreq);
+
+        const spawnNote = (fever || bi % 2 === 0);
+        if (spawnNote && spawnedNotes < TOTAL_STRIKES) {
+          rings.push({
+            spawnTime: t - BEAT_SEC * 1.4,
+            targetTime: t + BEAT_SEC,
+            judged: false
+          });
+          spawnedNotes++;
+        }
+      }
+
+      nextBeatTime += BEAT_SEC;
+      beatIndex++;
+    }
+  }, 30);
+}
+
+function handleStrike() {
+  if (state !== "playing" || !audioCtx) return;
+  hammerSwing = 1.0;
+  const now = audioCtx.currentTime;
+
+  let best = null;
+  let bestDiff = Infinity;
+  for (const r of rings) {
+    if (r.judged) continue;
+    const d = Math.abs(r.targetTime - now);
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = r;
+    }
+  }
+  if (!best || bestDiff > 0.34) return;
+
+  best.judged = true;
+  strikesDone++;
+  strikesLeft = Math.max(0, TOTAL_STRIKES - strikesDone);
+
+  const cx = W / 2;
+  const cy = H * 0.56;
+
+  if (bestDiff <= 0.1) {
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    saveData.stats.justs++;
+    const pts = Math.round((200 + combo * 20) * (fever ? 2 : 1));
+    score += pts;
+    heat = Math.min(100, heat + 24);
+    shake = 10;
+    playHitSound("JUST", fever);
+    spawnSparks(cx, cy, fever ? 34 : 22, fever ? "#ffea00" : "#ffd54f");
+    shockwaves.push({ x: cx, y: cy, r: 24, maxR: 150, life: 0.32, color: fever ? "#ff3d00" : "#ffca28" });
+    addPopup(`JUST! +${pts}`, fever ? "#ffea00" : "#ffd54f");
+  } else if (bestDiff <= 0.22) {
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    const pts = Math.round((100 + combo * 10) * (fever ? 2 : 1));
+    score += pts;
+    heat = Math.min(100, heat + 12);
+    shake = 5;
+    playHitSound("NICE", fever);
+    spawnSparks(cx, cy, 12, "#ffab40");
+    addPopup(`NICE +${pts}`, "#ffab40");
+  } else {
+    combo = 0;
+    heat = Math.max(0, heat - 15);
+    playHitSound("MISS", false);
+    addPopup("MISS", "#ff5252");
+  }
+
+  if (!fever && heat >= 100) {
+    fever = true;
+    feverTimer = 6.0;
+    saveData.stats.fevers++;
+    addPopup("🔥 紅蓮フィーバー！", "#ff5252", -40);
+  }
+
+  updateHud();
+  if (strikesDone >= TOTAL_STRIKES) {
+    state = "finishing";
+    stopScheduler();
+    setTimeout(finishForge, 650);
+  }
+}
+
+function pickWeapon() {
+  const steelId = saveData.selectedSteel;
+  const steel = STEELS.find(s => s.id === steelId) || STEELS[0];
+  let roll = Math.random() * 100 + (score / 180) + (fever ? 12 : 0);
+
+  let r = "C";
+  if (steelId === "normal") {
+    if (roll >= 82) r = "SR";
+    else if (roll >= 52) r = "R";
+    else r = "C";
+  } else if (steelId === "copper") {
+    if (roll >= 92) r = "SSR";
+    else if (roll >= 62) r = "SR";
+    else if (roll >= 30) r = "R";
+    else r = "C";
+  } else if (steelId === "silver") {
+    if (roll >= 108 && Math.random() < 0.35) r = "LR";
+    else if (roll >= 78) r = "SSR";
+    else if (roll >= 45) r = "SR";
+    else r = "R";
+  } else if (steelId === "divine") {
+    if (roll >= 92) r = "LR";
+    else if (roll >= 55) r = "SSR";
+    else r = "SR";
+  }
+
+  const maxIdx = RARITY_ORDER.indexOf(steel.maxR);
+  if (RARITY_ORDER.indexOf(r) > maxIdx) r = steel.maxR;
+
+  let pool = WEAPONS.filter(w => w.minR === r);
+  if (pool.length === 0) pool = WEAPONS.filter(w => RARITY_ORDER.indexOf(w.minR) <= RARITY_ORDER.indexOf(r));
+  const w = pool[Math.floor(Math.random() * pool.length)];
+  const pList = PREFIXES[r];
+  const prefix = pList[Math.floor(Math.random() * pList.length)];
+  const mult = 1 + RARITY_ORDER.indexOf(r) * 0.25;
+  const atk = Math.round(w.base * mult * steel.bonus * (0.95 + Math.random() * 0.15) + score / 120);
+
+  return { id: w.id, name: `${prefix}${w.name}`, type: w.type, color: w.color, rarity: r, atk };
+}
+
+function finishForge() {
+  state = "result";
+  const w = pickWeapon();
+  saveData.stats.forged++;
+  if (maxCombo > saveData.stats.maxCombo) saveData.stats.maxCombo = maxCombo;
+  if (score > saveData.bestScore) saveData.bestScore = score;
+
+  const isNew = !saveData.zukan[w.id];
+  saveData.zukan[w.id] = { name: w.name, rarity: w.rarity, atk: w.atk };
+
+  if (!saveData.equipped || w.atk >= saveData.equipped.atk) {
+    saveData.equipped = w;
+  }
+  persistSave();
+
+  const badge = document.getElementById("resRarity");
+  badge.className = `rarity-badge r-${w.rarity}`;
+  badge.textContent = RARITY_LABEL[w.rarity];
+  document.getElementById("resName").innerHTML = w.name + (isNew ? `<span class="new-tag">NEW!</span>` : "");
+  document.getElementById("resSvg").innerHTML = getWeaponSvg(w.type, w.color);
+  document.getElementById("resAtk").textContent = w.atk;
+  document.getElementById("resScore").textContent = score;
+  document.getElementById("resSub").textContent = saveData.equipped && saveData.equipped.atk === w.atk
+    ? "✨ 現在の最強武器として装備しました！"
+    : `最高スコア: ${saveData.bestScore}`;
+
+  document.getElementById("resultOverlay").classList.remove("hidden");
+  renderTitle();
+}
+
+function renderTitle() {
+  const eq = saveData.equipped;
+  if (eq) {
+    document.getElementById("equipSvg").innerHTML = getWeaponSvg(eq.type, eq.color);
+    document.getElementById("equipName").textContent = eq.name;
+    document.getElementById("equipMeta").textContent = `ATK ${eq.atk} ／ レア度 ${RARITY_LABEL[eq.rarity]}`;
+  } else {
+    document.getElementById("equipSvg").innerHTML = getWeaponSvg("sword", "#78909c");
+    document.getElementById("equipName").textContent = "未装備（まずは鍛造しよう！）";
+    document.getElementById("equipMeta").textContent = "ATK 0";
+  }
+
+  const wrap = document.getElementById("steelSelector");
+  wrap.innerHTML = "";
+  STEELS.forEach(s => {
+    const count = s.infinite ? "∞" : (saveData.steels[s.id] || 0);
+    const btn = document.createElement("button");
+    btn.className = "steel-btn" + (saveData.selectedSteel === s.id ? " selected" : "");
+    btn.disabled = !s.infinite && count <= 0;
+    btn.innerHTML = `<div class="steel-name"><span>${s.name}</span><span>${count}</span></div><div class="steel-desc">${s.desc}</div>`;
+    btn.onclick = () => {
+      saveData.selectedSteel = s.id;
+      persistSave();
+      renderTitle();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderZukan() {
+  const grid = document.getElementById("zukanGrid");
+  grid.innerHTML = "";
+  let got = 0;
+  WEAPONS.forEach(w => {
+    const owned = !!saveData.zukan[w.id];
+    if (owned) got++;
+    const el = document.createElement("div");
+    el.className = "zukan-item" + (owned ? "" : " locked");
+    el.innerHTML = `${getWeaponSvg(w.type, owned ? w.color : "#455a64")}<div style="font-weight:800;color:${owned ? "#ffe082" : "#90a4ae"}">${owned ? w.name : "？？？"}</div><div style="font-size:9px;color:#bcaaa4;">${owned ? RARITY_LABEL[w.minR] : w.steel}</div>`;
+    grid.appendChild(el);
+  });
+  document.getElementById("zukanCount").textContent = got;
+}
+
+function renderMissions() {
+  const list = document.getElementById("missionList");
+  list.innerHTML = "";
+  MISSIONS.forEach(m => {
+    const val = m.key === "zukan" ? Object.keys(saveData.zukan).length : (saveData.stats[m.key] || 0);
+    const done = val >= m.goal;
+    const claimed = !!saveData.claimed[m.id];
+    const rText = Object.entries(m.reward).map(([k, v]) => `${STEELS.find(s => s.id === k).name}×${v}`).join(" ");
+    const el = document.createElement("div");
+    el.className = "mission-item";
+    el.innerHTML = `<div><div class="mission-title">${m.title} (${Math.min(val, m.goal)}/${m.goal})</div><div class="mission-desc">${m.desc} ／ 報酬: ${rText}</div></div>`;
+    const btn = document.createElement("button");
+    btn.className = "btn-claim";
+    btn.textContent = claimed ? "受取済" : (done ? "受取" : "未達成");
+    btn.disabled = !done || claimed;
+    btn.onclick = () => {
+      saveData.claimed[m.id] = true;
+      Object.entries(m.reward).forEach(([k, v]) => {
+        saveData.steels[k] = (saveData.steels[k] || 0) + v;
+      });
+      persistSave();
+      renderMissions();
+      renderTitle();
+    };
+    el.appendChild(btn);
+    list.appendChild(el);
+  });
+}
+
+// Battle Mode (v1.4: 15s fixed, Parry + Ultimate)
+let battleActive = false;
+let battleTimeLeft = 15.0;
+let battleKills = 0;
+let battleCombo = 0;
+let battleUlt = 0;
+let battleAtk = 30;
+let currentEnemy = null;
+let enemyHp = 100;
+let enemyMaxHp = 100;
+let telegraphTimer = 0;
+let enemyStunTimer = 0;
+let nextAttackCd = 2.4;
+let battleLoopId = null;
+let lastBattleTs = 0;
+
+function spawnEnemy() {
+  const idx = Math.min(ENEMIES.length - 1, Math.floor(battleKills / 2));
+  const base = ENEMIES[idx];
+  const scale = 1 + Math.max(0, battleKills - idx * 2) * 0.25;
+  currentEnemy = base;
+  enemyMaxHp = Math.round(base.hp * scale);
+  enemyHp = enemyMaxHp;
+  telegraphTimer = 0;
+  enemyStunTimer = 0;
+  nextAttackCd = 2.0 + Math.random() * 1.4;
+  document.getElementById("enemyName").textContent = base.name;
+  document.getElementById("enemySvg").innerHTML = getEnemySvg(base.type);
+  updateBattleUi();
+}
+
+function updateBattleUi() {
+  document.getElementById("battleTime").textContent = Math.max(0, battleTimeLeft).toFixed(1);
+  document.getElementById("battleKills").textContent = battleKills;
+  document.getElementById("battleCombo").textContent = battleCombo;
+  const pct = enemyMaxHp > 0 ? Math.max(0, (enemyHp / enemyMaxHp) * 100) : 0;
+  document.getElementById("enemyHpFill").style.width = `${pct}%`;
+  document.getElementById("enemyHpText").textContent = `HP ${Math.max(0, enemyHp)} / ${enemyMaxHp}`;
+  document.getElementById("ultFill").style.width = `${Math.min(100, battleUlt)}%`;
+  const btnUlt = document.getElementById("btnUlt");
+  const ready = battleUlt >= 100;
+  btnUlt.disabled = !ready;
+  btnUlt.classList.toggle("ready", ready);
+
+  const stage = document.getElementById("battleStage");
+  stage.classList.toggle("telegraph", telegraphTimer > 0);
+  stage.classList.toggle("stunned", enemyStunTimer > 0);
+  document.getElementById("enemyAlert").classList.toggle("show", telegraphTimer > 0);
+}
+
+function showSlashFx(text, color) {
+  const fx = document.getElementById("slashFx");
+  fx.textContent = text;
+  fx.style.color = color;
+  fx.classList.remove("pop");
+  void fx.offsetWidth;
+  fx.classList.add("pop");
+  const svg = document.getElementById("enemySvg");
+  svg.classList.remove("hit");
+  void svg.offsetWidth;
+  svg.classList.add("hit");
+}
+
+function startBattle() {
+  ensureAudio();
+  document.getElementById("titleOverlay").classList.add("hidden");
+  document.getElementById("resultOverlay").classList.add("hidden");
+  document.getElementById("battleOverlay").classList.remove("hidden");
+
+  battleAtk = saveData.equipped ? saveData.equipped.atk : 25;
+  battleActive = true;
+  battleTimeLeft = 15.0;
+  battleKills = 0;
+  battleCombo = 0;
+  battleUlt = 0;
+  document.getElementById("battleLog").textContent = "タップ / Space で斬撃！赤く光ったらパリィ！";
+  spawnEnemy();
+
+  lastBattleTs = performance.now();
+  if (battleLoopId) cancelAnimationFrame(battleLoopId);
+  battleLoopId = requestAnimationFrame(battleTick);
+}
+
+function battleTick(ts) {
+  if (!battleActive) return;
+  const dt = Math.min(0.05, (ts - lastBattleTs) / 1000);
+  lastBattleTs = ts;
+
+  battleTimeLeft -= dt;
+  if (enemyStunTimer > 0) {
+    enemyStunTimer = Math.max(0, enemyStunTimer - dt);
+  } else if (telegraphTimer > 0) {
+    telegraphTimer -= dt;
+    if (telegraphTimer <= 0) {
+      battleCombo = 0;
+      battleTimeLeft = Math.max(0, battleTimeLeft - 1.2);
+      document.getElementById("battleLog").textContent = "被弾！-1.2秒…";
+      showSlashFx("被弾!", "#ff1744");
+      nextAttackCd = 2.4;
+    }
+  } else {
+    nextAttackCd -= dt;
+    if (nextAttackCd <= 0) {
+      telegraphTimer = 0.85;
+    }
+  }
+
+  updateBattleUi();
+  if (battleTimeLeft <= 0) {
+    endBattle();
+    return;
+  }
+  battleLoopId = requestAnimationFrame(battleTick);
+}
+
+function performBattleSlash() {
+  if (!battleActive) return;
+  let dmg = 0;
+  if (telegraphTimer > 0) {
+    telegraphTimer = 0;
+    enemyStunTimer = 1.6;
+    battleCombo += 2;
+    battleUlt = Math.min(100, battleUlt + 30);
+    dmg = Math.round(battleAtk * 2.2 * (1 + battleCombo * 0.04));
+    playBattleSlash(true, false);
+    showSlashFx(`パリィ! ${dmg}`, "#ffea00");
+    document.getElementById("battleLog").textContent = "パリィ成功！大ダメージ＆スタン！";
+  } else {
+    const crit = Math.random() < 0.2;
+    battleCombo++;
+    battleUlt = Math.min(100, battleUlt + 10);
+    dmg = Math.round(battleAtk * (crit ? 1.8 : 1.0) * (enemyStunTimer > 0 ? 1.4 : 1.0) * (1 + battleCombo * 0.03));
+    playBattleSlash(false, false);
+    showSlashFx(crit ? `会心! ${dmg}` : `${dmg}`, crit ? "#ffab00" : "#ffffff");
+  }
+  applyBattleDamage(dmg);
+}
+
+function triggerUlt() {
+  if (!battleActive || battleUlt < 100) return;
+  battleUlt = 0;
+  const dmg = Math.round(battleAtk * 4.5 * (1 + battleCombo * 0.03));
+  playBattleSlash(false, true);
+  showSlashFx(`紅蓮一閃! ${dmg}`, "#ff3d00");
+  document.getElementById("battleLog").textContent = "奥義「紅蓮一閃」炸裂！";
+  applyBattleDamage(dmg);
+}
+
+function applyBattleDamage(dmg) {
+  enemyHp -= dmg;
+  if (enemyHp <= 0) {
+    battleKills++;
+    saveData.stats.kills++;
+    const drop = currentEnemy.drop;
+    saveData.steels[drop] = (saveData.steels[drop] || 0) + 1;
+    persistSave();
+    const sName = STEELS.find(s => s.id === drop).name;
+    document.getElementById("battleLog").textContent = `${currentEnemy.name}撃破！${sName}+1`;
+    spawnEnemy();
+  }
+  updateBattleUi();
+}
+
+function endBattle() {
+  battleActive = false;
+  if (battleLoopId) cancelAnimationFrame(battleLoopId);
+  document.getElementById("battleOverlay").classList.add("hidden");
+  document.getElementById("titleOverlay").classList.remove("hidden");
+  renderTitle();
+}
+
+// Main Canvas Loop
+let lastTs = performance.now();
+function update(dt) {
+  if (shake > 0) shake = Math.max(0, shake - dt * 28);
+  if (beatPulse > 0) beatPulse = Math.max(0, beatPulse - dt * 3.8);
+  if (hammerSwing > 0) hammerSwing = Math.max(0, hammerSwing - dt * 5.2);
+
+  if (fever) {
+    feverTimer -= dt;
+    if (feverTimer <= 0) {
+      fever = false;
+      heat = 0;
+      updateHud();
+    } else {
+      heat = (feverTimer / 6.0) * 100;
+      document.getElementById("heatFill").style.width = `${heat}%`;
+    }
+  }
+
+  for (const e of embers) {
+    e.y -= e.vy * dt * (fever ? 2.4 : 1);
+    e.x += e.vx * dt;
+    if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+  }
+
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.vy += 420 * dt;
+    s.life -= dt;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.r += (sw.maxR - sw.r) * dt * 10;
+    sw.life -= dt;
+    if (sw.life <= 0) shockwaves.splice(i, 1);
+  }
+
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const p = popups[i];
+    p.y -= 42 * dt;
+    p.life -= dt;
+    if (p.life <= 0) popups.splice(i, 1);
+  }
+
+  if (state === "playing" && audioCtx) {
+    const now = audioCtx.currentTime;
+    for (const r of rings) {
+      if (!r.judged && now > r.targetTime + 0.34) {
+        r.judged = true;
+        strikesDone++;
+        strikesLeft = Math.max(0, TOTAL_STRIKES - strikesDone);
+        combo = 0;
+        heat = Math.max(0, heat - 15);
+        playHitSound("MISS", false);
+        addPopup("MISS", "#ff5252");
+        updateHud();
+        if (strikesDone >= TOTAL_STRIKES) {
+          state = "finishing";
+          stopScheduler();
+          setTimeout(finishForge, 650);
+        }
+      }
+    }
+  }
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+
+  const bg = ctx.createRadialGradient(W / 2, H * 0.58, 30, W / 2, H * 0.58, Math.max(W, H) * 0.75);
+  if (fever) {
+    bg.addColorStop(0, "#7c1808");
+    bg.addColorStop(0.55, "#2b0905");
+    bg.addColorStop(1, "#120302");
+  } else {
+    bg.addColorStop(0, "#3b1b0e");
+    bg.addColorStop(0.6, "#1b0c07");
+    bg.addColorStop(1, "#0d0503");
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  for (const e of embers) {
+    ctx.fillStyle = fever ? `rgba(255, 220, 90, ${e.a})` : `rgba(255, 145, 40, ${e.a})`;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const cx = W / 2;
+  const cy = H * 0.56;
+
+  // Beat Aura
+  const auraR = 92 + beatPulse * 18;
+  const ag = ctx.createRadialGradient(cx, cy, 10, cx, cy, auraR);
+  ag.addColorStop(0, fever ? "rgba(255,61,0,0.45)" : "rgba(255,160,0,0.28)");
+  ag.addColorStop(1, "rgba(255,120,0,0)");
+  ctx.fillStyle = ag;
+  ctx.beginPath();
+  ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Anvil
+  ctx.fillStyle = "#37474f";
+  ctx.fillRect(cx - 72, cy + 28, 144, 24);
+  ctx.fillStyle = "#263238";
+  ctx.fillRect(cx - 48, cy + 52, 96, 26);
+
+  // Hot Ingot
+  const ingotCol = fever ? "#fff59d" : (heat > 55 ? "#ff9800" : "#e64a19");
+  ctx.fillStyle = ingotCol;
+  ctx.shadowColor = ingotCol;
+  ctx.shadowBlur = fever ? 28 : 16;
+  ctx.fillRect(cx - 48, cy + 6, 96, 22);
+  ctx.shadowBlur = 0;
+
+  // Hammer
+  ctx.save();
+  ctx.translate(cx + 68, cy - 34);
+  ctx.rotate(-0.6 + hammerSwing * 1.15);
+  ctx.fillStyle = "#8d6e63";
+  ctx.fillRect(-5, -62, 10, 68);
+  ctx.fillStyle = "#546e7a";
+  ctx.fillRect(-26, -80, 52, 26);
+  ctx.restore();
+
+  // Target guide ring
+  ctx.strokeStyle = "rgba(255, 224, 130, 0.55)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Approaching Rhythm Rings
+  if (state === "playing" && audioCtx) {
+    const now = audioCtx.currentTime;
+    for (const r of rings) {
+      if (r.judged) continue;
+      const total = r.targetTime - r.spawnTime;
+      const remain = r.targetTime - now;
+      if (remain > total) continue;
+      const progress = 1 - remain / total;
+      const rad = 180 - progress * (180 - 48);
+      if (rad < 20) continue;
+      ctx.strokeStyle = Math.abs(remain) <= 0.1 ? "#ffea00" : "#ff9800";
+      ctx.lineWidth = Math.abs(remain) <= 0.1 ? 6 : 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  for (const sw of shockwaves) {
+    ctx.strokeStyle = sw.color;
+    ctx.globalAlpha = Math.max(0, sw.life / 0.32);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  for (const s of sparks) {
+    ctx.fillStyle = s.color;
+    ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.textAlign = "center";
+  ctx.font = "900 24px sans-serif";
+  for (const p of popups) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.globalAlpha = 1;
+  }
+
+  if (countText && state === "playing") {
+    ctx.font = "900 44px sans-serif";
+    ctx.fillStyle = "#ffea00";
+    ctx.shadowColor = "#ff3d00";
+    ctx.shadowBlur = 14;
+    ctx.fillText(countText, cx, cy - 88);
+    ctx.shadowBlur = 0;
+  }
+
+  ctx.restore();
+}
+
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// Events
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  handleStrike();
+});
+document.getElementById("battleStage").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  performBattleSlash();
+});
+document.getElementById("btnUlt").addEventListener("click", triggerUlt);
+document.getElementById("btnStart").addEventListener("click", startGame);
+document.getElementById("btnRetry").addEventListener("click", startGame);
+document.getElementById("btnOpenBattle").addEventListener("click", startBattle);
+document.getElementById("btnResultBattle").addEventListener("click", startBattle);
+document.getElementById("btnExitBattle").addEventListener("click", endBattle);
+document.getElementById("btnResultHome").addEventListener("click", () => {
+  document.getElementById("resultOverlay").classList.add("hidden");
+  document.getElementById("titleOverlay").classList.remove("hidden");
+  renderTitle();
+});
+document.getElementById("btnZukan").addEventListener("click", () => {
+  renderZukan();
+  document.getElementById("zukanOverlay").classList.remove("hidden");
+});
+document.getElementById("btnCloseZukan").addEventListener("click", () => {
+  document.getElementById("zukanOverlay").classList.add("hidden");
+});
+document.getElementById("btnMission").addEventListener("click", () => {
+  renderMissions();
+  document.getElementById("missionOverlay").classList.remove("hidden");
+});
+document.getElementById("btnCloseMission").addEventListener("click", () => {
+  document.getElementById("missionOverlay").classList.add("hidden");
+});
+document.getElementById("btnBgm").addEventListener("click", () => {
+  bgmEnabled = !bgmEnabled;
+  document.getElementById("btnBgm").textContent = bgmEnabled ? "BGM: ON" : "BGM: OFF";
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  if (!confirm("セーブデータ（図鑑・玉鋼・記録）をリセットしますか？")) return;
+  localStorage.removeItem(SAVE_KEY);
+  saveData = defaultSave();
+  renderTitle();
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (battleActive) performBattleSlash();
+    else if (state === "playing") handleStrike();
+  } else if ((e.code === "KeyE" || e.code === "Enter") && battleActive) {
+    triggerUlt();
+  }
+});
+
+renderTitle();
+</script>
+</body>
+</html>
