@@ -959,13 +959,14 @@
       pauseScreen.classList.add('hidden');
       bossBarWrap.classList.add('hidden');
       playSound('hurt');
+      const finalScore = Math.ceil(score);
       save.gems += runGems;
-      if (score > save.bestScore) save.bestScore = score;
+      if (finalScore > save.bestScore) save.bestScore = finalScore;
       if (Math.floor(distance) > save.stats.maxDist) save.stats.maxDist = Math.floor(distance);
       if (combo > save.stats.maxCombo) save.stats.maxCombo = combo;
       if (runBossDefeats > 0) save.stats.bossDefeats += runBossDefeats;
       persistSave();
-      document.getElementById('go-score').textContent = score;
+      document.getElementById('go-score').textContent = finalScore;
       document.getElementById('go-dist').textContent = Math.floor(distance);
       document.getElementById('go-gems').textContent = runGems;
       gameoverScreen.classList.remove('hidden');
@@ -984,7 +985,7 @@
       const speed = feverTimer > 0 ? normalSpeed * 1.58 : normalSpeed;
 
       distance += speed * 0.065 * dt;
-      score += speed * 0.4 * dt;
+      score += Math.ceil(speed * 0.4) * dt;
       if (combo > save.stats.maxCombo) save.stats.maxCombo = combo;
 
       if (feverTimer > 0) {
@@ -1237,7 +1238,7 @@
     }
 
     function updateHUD() {
-      scoreVal.textContent = Math.floor(score);
+      scoreVal.textContent = Math.ceil(score);
       distVal.textContent = Math.floor(distance);
       gemsVal.textContent = runGems;
       comboChip.classList.toggle('hidden', combo < 2);
@@ -1662,7 +1663,7 @@
     }
 
     function refreshTitleUI() {
-      document.getElementById('title-best').textContent = Math.floor(save.bestScore);
+      document.getElementById('title-best').textContent = Math.ceil(save.bestScore);
       document.getElementById('title-gems').textContent = save.gems;
       document.getElementById('title-rank').textContent = save.selectedTitle || 'スライム見習い';
     }
