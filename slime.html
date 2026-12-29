@@ -191,6 +191,35 @@
       transform: translateY(2px) scale(0.96);
       border-color: rgba(250, 204, 21, 0.95);
     }
+    #ad-top-right {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 30;
+      width: 320px;
+      height: 50px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: auto;
+      overflow: hidden;
+    }
+    @media (min-width: 900px) {
+      #ad-top-right {
+        display: flex;
+      }
+      .hud-wrap {
+        right: 342px;
+      }
+    }
     .overlay {
       position: absolute;
       inset: 0;
@@ -431,6 +460,12 @@
         <button id="close-ach-btn" class="btn-glass w-full text-sm">もどる</button>
       </div>
     </div>
+  </div>
+
+  <!-- 右上広告枠（PCなど画面幅900px以上でのみ表示・320×50） -->
+  <div id="ad-top-right">
+    <!-- ここに実際の広告コードを貼り付け -->
+    AD SPACE (320×50)
   </div>
 
   <script>
