@@ -464,7 +464,6 @@
 
   <!-- 右上広告枠（PCなど画面幅900px以上でのみ表示・320×50） -->
   <div id="ad-top-right">
-    <!-- ここに実際の広告コードを貼り付け -->
     AD SPACE (320×50)
   </div>
 
@@ -680,15 +679,22 @@
       else stopBGM();
     });
 
+    // 全ハード共通の基準物理パラメータ（60fps = dt 1.0 を基準に同期）
     const BASE_SCROLL_SPEED = 4.6;
     const MAX_NORMAL_SPEED = 9.2;
     const SPEED_ACCEL_PER_METER = 0.0045;
+
+    const STD_GRAVITY = 0.46;
+    const STD_AUTO_BOUNCE_VY = -6.4;
+    const STD_JUMP_VY = -9.6;
+    const STD_DIVE_VY = 16.8;
 
     const DIVE_COOLDOWN_MS = 160;
     const PAUSE_COOLDOWN_MS = 220;
     let lastDiveTime = 0;
     let lastPauseToggleTime = 0;
     let isPaused = false;
+    let lastFrameTime = 0;
 
     const BIOMES = [
       { dist: 0,    skyTop: [7, 26, 36],   skyBot: [15, 62, 69],  hill: [12, 46, 52],  edge: '#2dd4bf' },
@@ -742,7 +748,7 @@
       fever = 0; feverCount = 0; feverTimer = 0; feverThreshold = getFeverThreshold();
       magnetTimer = 0; giantTimer = 0; babyGlowTimer = 0; invulnTimer = 0; bonusTimer = 0;
       screenShake = 0; hitStop = 0; nextBossDist = 200; groupCounter = 0;
-      isPaused = false; lastDiveTime = 0; lastPauseToggleTime = 0;
+      isPaused = false; lastDiveTime = 0; lastPauseToggleTime = 0; lastFrameTime = 0;
 
       hasBabySlime = false;
       if (save.items.startBaby > 0) { save.items.startBaby--; hasBabySlime = true; persistSave(); }
@@ -871,7 +877,7 @@
       if (player.jumpCount < maxJumps) {
         player.jumpCount++;
         player.isDiving = false;
-        player.vy = -Math.max(8.8, height * 0.0145);
+        player.vy = STD_JUMP_VY;
         player.scaleX = 0.78; player.scaleY = 1.28;
         if (player.jumpCount === 3) {
           babyGlowTimer = 26;
@@ -892,7 +898,7 @@
       lastDiveTime = now;
 
       player.isDiving = true;
-      player.vy = Math.max(15.5, height * 0.025);
+      player.vy = STD_DIVE_VY;
       player.scaleX = 0.72; player.scaleY = 1.38;
       playSound('dive');
     }
@@ -909,6 +915,7 @@
         pauseScreen.classList.remove('hidden');
         pauseBtn.textContent = '▶';
       } else {
+        lastFrameTime = 0; // 再開時に経過時間をリセット
         pauseScreen.classList.add('hidden');
         pauseBtn.textContent = '⏸';
         startBGM(feverTimer > 0 ? 'fever' : (boss.active ? 'boss' : 'normal'));
@@ -920,7 +927,7 @@
         hasBabySlime = false;
         invulnTimer = 90;
         player.y = height * 0.42;
-        player.vy = -Math.max(10.5, height * 0.017);
+        player.vy = -11.2;
         player.jumpCount = 0;
         player.isDiving = false;
         addParticles(player.x, player.y, '#6ee7b7', 20, 5.5);
@@ -932,7 +939,7 @@
         hasFeather = false;
         invulnTimer = 95;
         player.y = height * 0.36;
-        player.vy = -Math.max(10.8, height * 0.018);
+        player.vy = -11.6;
         player.jumpCount = 0;
         player.isDiving = false;
         addParticles(player.x, player.y, '#fde047', 22, 5.8);
@@ -964,57 +971,67 @@
       gameoverScreen.classList.remove('hidden');
     }
 
-    function update() {
+    // dt = 60fps基準の経過フレーム係数（120Hzなら0.5、30Hzなら2.0になり全端末で同一速度になる）
+    function update(dt) {
       if (state !== 'playing' || isPaused) return;
-      if (hitStop > 0) { hitStop--; return; }
-      frameCount++;
+      if (hitStop > 0) {
+        hitStop -= dt;
+        return;
+      }
+      frameCount += dt;
 
       const normalSpeed = Math.min(MAX_NORMAL_SPEED, BASE_SCROLL_SPEED + distance * SPEED_ACCEL_PER_METER);
       const speed = feverTimer > 0 ? normalSpeed * 1.58 : normalSpeed;
-      const autoBounceVy = -Math.max(5.8, height * 0.0094);
-      const gravity = Math.max(0.42, height * 0.00068);
 
-      distance += speed * 0.065;
-      score += Math.ceil(speed * 0.4);
+      distance += speed * 0.065 * dt;
+      score += speed * 0.4 * dt;
       if (combo > save.stats.maxCombo) save.stats.maxCombo = combo;
 
       if (feverTimer > 0) {
-        feverTimer--;
-        if (feverTimer === 0) {
+        feverTimer -= dt;
+        if (feverTimer <= 0) {
+          feverTimer = 0;
           fever = 0;
           startBGM(boss.active ? 'boss' : 'normal');
         }
       }
       if (bonusTimer > 0) {
-        bonusTimer--;
-        if (bonusTimer === 0) addPopup(width * 0.5, height * 0.36, 'ボーナス終了！', '#fde047');
+        bonusTimer -= dt;
+        if (bonusTimer <= 0) {
+          bonusTimer = 0;
+          addPopup(width * 0.5, height * 0.36, 'ボーナス終了！', '#fde047');
+        }
       }
-      if (magnetTimer > 0) magnetTimer--;
-      if (giantTimer > 0) giantTimer--;
-      if (babyGlowTimer > 0) babyGlowTimer--;
-      if (invulnTimer > 0) invulnTimer--;
-      if (screenShake > 0) screenShake *= 0.85;
+      if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
+      if (giantTimer > 0) giantTimer = Math.max(0, giantTimer - dt);
+      if (babyGlowTimer > 0) babyGlowTimer = Math.max(0, babyGlowTimer - dt);
+      if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+      if (screenShake > 0) screenShake *= Math.pow(0.85, dt);
 
       player.radius = giantTimer > 0 ? 31 : 22;
       const prevY = player.y;
-      player.vy += gravity;
-      player.y += player.vy;
-      player.scaleX += (1 - player.scaleX) * 0.16;
-      player.scaleY += (1 - player.scaleY) * 0.16;
+      player.vy += STD_GRAVITY * dt;
+      player.y += player.vy * dt;
+      const scaleLerp = 1 - Math.pow(1 - 0.16, dt);
+      player.scaleX += (1 - player.scaleX) * scaleLerp;
+      player.scaleY += (1 - player.scaleY) * scaleLerp;
 
-      if ((combo >= 30 || feverTimer > 0) && frameCount % 2 === 0) {
+      if ((combo >= 30 || feverTimer > 0) && Math.floor(frameCount) % 2 === 0 && afterimages.length < 12) {
         afterimages.push({ x: player.x, y: player.y, r: player.radius, sx: player.scaleX, sy: player.scaleY, hue: (frameCount * 14) % 360, life: 0.45 });
       }
 
       for (const p of platforms) {
-        p.x -= speed;
+        p.x -= speed * dt;
         if (p.type === 'moving') {
-          p.movePhase += 0.032;
+          p.movePhase += 0.032 * dt;
           p.y = p.baseY + Math.sin(p.movePhase) * p.moveAmp;
         }
         if (p.crumbling) {
-          p.crumbleTimer++;
-          if (p.crumbleTimer > 32) { p.fallVy += 0.42; p.y += p.fallVy; }
+          p.crumbleTimer += dt;
+          if (p.crumbleTimer > 32) {
+            p.fallVy += 0.42 * dt;
+            p.y += p.fallVy * dt;
+          }
         }
         const footPrev = prevY + player.radius;
         const footNow = player.y + player.radius;
@@ -1023,7 +1040,7 @@
           player.y = p.y - player.radius;
           player.jumpCount = 0;
           player.isDiving = false;
-          player.vy = wasDiving ? autoBounceVy * 1.45 : autoBounceVy;
+          player.vy = wasDiving ? STD_AUTO_BOUNCE_VY * 1.45 : STD_AUTO_BOUNCE_VY;
           player.scaleX = wasDiving ? 1.45 : 1.24;
           player.scaleY = wasDiving ? 0.58 : 0.78;
           if (p.type === 'crumble' && !p.crumbling) p.crumbling = true;
@@ -1032,7 +1049,7 @@
             const nearGem = items.some(it => !it.collected && Math.hypot(player.x - it.x, p.y - it.y) < 105);
             if (nearGem) {
               const bonus = 80 + save.upgrades.dive * 30;
-              score += bonus; combo += 2; player.vy = autoBounceVy * 1.68;
+              score += bonus; combo += 2; player.vy = STD_AUTO_BOUNCE_VY * 1.68;
               hitStop = 3; screenShake = Math.max(screenShake, 11);
               addRipple(player.x, p.y, '#fde047'); addParticles(player.x, p.y, '#fde047', 16, 5.2);
               addPopup(player.x, p.y - 34, `PERFECT! +${bonus}`, '#fde047');
@@ -1059,13 +1076,14 @@
       }
 
       const magRange = 120 + save.upgrades.magnet * 45;
+      const pullLerp = 1 - Math.pow(1 - 0.16, dt);
       for (const it of items) {
-        it.x -= speed;
-        it.bob += 0.08;
+        it.x -= speed * dt;
+        it.bob += 0.08 * dt;
         if (it.collected) continue;
         if ((magnetTimer > 0 || it.kind === 'weak') && Math.hypot(player.x - it.x, player.y - it.y) < (it.kind === 'weak' ? 115 : magRange)) {
-          it.x += (player.x - it.x) * 0.16;
-          it.y += (player.y - it.y) * 0.16;
+          it.x += (player.x - it.x) * pullLerp;
+          it.y += (player.y - it.y) * pullLerp;
         }
         if (Math.hypot(player.x - it.x, player.y - it.y) < player.radius + 18) {
           it.collected = true;
@@ -1101,15 +1119,16 @@
       }
       items = items.filter(it => !it.collected && it.x > -60);
 
+      const shotLerp = 1 - Math.pow(1 - 0.14, dt);
       for (const s of shots) {
-        s.x += (boss.x - s.x) * 0.14;
-        s.y += (boss.y - s.y) * 0.14;
+        s.x += (boss.x - s.x) * shotLerp;
+        s.y += (boss.y - s.y) * shotLerp;
         if (Math.hypot(boss.x - s.x, boss.y - s.y) < 42) { s.hit = true; damageBoss(1); }
       }
       shots = shots.filter(s => !s.hit && boss.active);
 
       for (const en of enemies) {
-        en.x -= speed;
+        en.x -= speed * dt;
         if (en.dead) continue;
         const d = Math.hypot(player.x - en.x, player.y - en.y);
         const isStomp = player.vy > 0 && player.y < en.y + 8;
@@ -1120,7 +1139,7 @@
           runGems += wasDiving ? 8 : 5;
           const bonus = wasDiving ? 220 + save.upgrades.dive * 30 : 100;
           score += bonus; combo++;
-          if (isStomp && feverTimer <= 0) { player.vy = -Math.max(wasDiving ? 10.6 : 9.2, height * 0.0155); player.jumpCount = 0; player.isDiving = false; }
+          if (isStomp && feverTimer <= 0) { player.vy = wasDiving ? -10.8 : -9.4; player.jumpCount = 0; player.isDiving = false; }
           hitStop = wasDiving ? 4 : 3; screenShake = Math.max(screenShake, wasDiving ? 12 : 8);
           addParticles(en.x, en.y, '#fb7185', 12, 4.8);
           addPopup(en.x, en.y - 24, wasDiving ? `PERFECT! +${bonus}` : `撃破! +${bonus}`, '#fde047');
@@ -1132,10 +1151,10 @@
       enemies = enemies.filter(en => !en.dead && en.x > -60);
 
       for (const rg of rings) {
-        rg.x -= speed;
+        rg.x -= speed * dt;
         if (!rg.used && Math.hypot(player.x - rg.x, player.y - rg.y) < rg.r + player.radius * 0.8) {
           rg.used = true;
-          player.vy = -Math.max(10.2, height * 0.0168);
+          player.vy = -10.6;
           player.jumpCount = 0; player.isDiving = false;
           if (rg.bonus) {
             bonusTimer = 420; save.stats.bonusEntries++; runGems += 10; score += 300;
@@ -1155,31 +1174,32 @@
       if (!boss.active && bonusTimer <= 0 && distance >= nextBossDist) startBossBattle();
       if (boss.active) {
         boss.y = boss.baseY + Math.sin(frameCount * 0.04) * 32;
-        if (boss.hitFlash > 0) boss.hitFlash--;
-        if (boss.attackAnim > 0) boss.attackAnim--;
-        boss.fireTimer--;
+        if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+        if (boss.attackAnim > 0) boss.attackAnim = Math.max(0, boss.attackAnim - dt);
+        boss.fireTimer -= dt;
         if (boss.fireTimer <= 0) {
           boss.fireTimer = 115;
           boss.attackAnim = 24;
           const dx = player.x - boss.x, dy = player.y - boss.y;
           const len = Math.max(1, Math.hypot(dx, dy));
-          const bSpd = 3.0;
+          const bSpd = 3.2;
           bossBullets.push({ x: boss.x - 24, y: boss.y, vx: (dx / len) * bSpd, vy: (dy / len) * bSpd * 0.5, r: 12, rot: 0 });
         }
         if (Math.hypot(player.x - boss.x, player.y - (boss.y - 24)) < player.radius + 46 && player.vy > 0) {
-          player.vy = -Math.max(10.5, height * 0.017);
+          player.vy = -10.8;
           damageBoss(player.isDiving ? 2 : 1);
           player.isDiving = false;
         }
       }
       for (const b of bossBullets) {
-        b.x += b.vx; b.y += b.vy;
-        b.rot = (b.rot || 0) + 0.14;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot = (b.rot || 0) + 0.14 * dt;
         if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + b.r - 4 && invulnTimer <= 0 && feverTimer <= 0) {
           b.dead = true;
           invulnTimer = 55;
           combo = Math.floor(combo * 0.5);
-          player.vy = -Math.max(6.8, height * 0.011);
+          player.vy = -7.0;
           player.scaleX = 1.32; player.scaleY = 0.72;
           screenShake = Math.max(screenShake, 8);
           addParticles(player.x, player.y, '#c084fc', 12, 4.5);
@@ -1192,7 +1212,7 @@
       const feverLineY = height - 42;
       if (feverTimer > 0 && player.y + player.radius >= feverLineY && player.vy >= 0) {
         player.y = feverLineY - player.radius;
-        player.vy = -Math.max(11.2, height * 0.0185);
+        player.vy = -11.5;
         player.jumpCount = 0;
         player.isDiving = false;
         player.scaleX = 1.4; player.scaleY = 0.65;
@@ -1204,20 +1224,20 @@
 
       if (player.y - player.radius > height + 40) handleHazardOrFall(true);
 
-      for (const p of particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.032; }
+      for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.14 * dt; p.life -= 0.032 * dt; }
       particles = particles.filter(p => p.life > 0);
-      for (const r of ripples) { r.r += 3.2; r.life -= 0.05; }
+      for (const r of ripples) { r.r += 3.2 * dt; r.life -= 0.05 * dt; }
       ripples = ripples.filter(r => r.life > 0);
-      for (const pop of popups) { pop.y += pop.vy; pop.life -= 0.024; }
+      for (const pop of popups) { pop.y += pop.vy * dt; pop.life -= 0.024 * dt; }
       popups = popups.filter(pop => pop.life > 0);
-      for (const ai of afterimages) ai.life -= 0.08;
+      for (const ai of afterimages) ai.life -= 0.08 * dt;
       afterimages = afterimages.filter(ai => ai.life > 0);
 
       updateHUD();
     }
 
     function updateHUD() {
-      scoreVal.textContent = score;
+      scoreVal.textContent = Math.floor(score);
       distVal.textContent = Math.floor(distance);
       gemsVal.textContent = runGems;
       comboChip.classList.toggle('hidden', combo < 2);
@@ -1630,10 +1650,19 @@
       ctx.restore();
     }
 
-    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    function loop(now) {
+      if (!lastFrameTime) lastFrameTime = now;
+      const elapsedMs = now - lastFrameTime;
+      lastFrameTime = now;
+      // 16.6667ms (60fps) を 1.0 とし、極端なフレーム落ちやタブ切り替え時は最大 2.5 倍までに制限
+      const dt = Math.min(2.5, Math.max(0.1, elapsedMs / 16.6667));
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
 
     function refreshTitleUI() {
-      document.getElementById('title-best').textContent = save.bestScore;
+      document.getElementById('title-best').textContent = Math.floor(save.bestScore);
       document.getElementById('title-gems').textContent = save.gems;
       document.getElementById('title-rank').textContent = save.selectedTitle || 'スライム見習い';
     }
@@ -1796,7 +1825,7 @@
     window.onload = () => {
       refreshTitleUI();
       resetGame();
-      loop();
+      requestAnimationFrame(loop);
     };
   </script>
 </body>
