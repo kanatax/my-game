@@ -649,8 +649,8 @@
     const MAX_NORMAL_SPEED = 9.2;
     const SPEED_ACCEL_PER_METER = 0.0045;
 
-    const DIVE_COOLDOWN_MS = 350;
-    const PAUSE_COOLDOWN_MS = 450;
+    const DIVE_COOLDOWN_MS = 160;
+    const PAUSE_COOLDOWN_MS = 220;
     let lastDiveTime = 0;
     let lastPauseToggleTime = 0;
     let isPaused = false;
@@ -1364,13 +1364,46 @@
       }
 
       for (const it of items) {
-        const by = it.y + Math.sin(it.bob) * 4;
-        ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (it.kind === 'gem') ctx.fillText('💎', it.x, by);
-        else if (it.kind === 'magnet') ctx.fillText('🧲', it.x, by);
-        else if (it.kind === 'giant') ctx.fillText('🍄', it.x, by);
-        else if (it.kind === 'baby') ctx.fillText('💚', it.x, by);
-        else if (it.kind === 'weak') ctx.fillText('⭐', it.x, by);
+        const ix = Math.round(it.x);
+        const by = Math.round(it.y + Math.sin(it.bob) * 2.5);
+        if (it.kind === 'gem') {
+          ctx.save();
+          ctx.translate(ix, by);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(9, -2);
+          ctx.lineTo(0, 10);
+          ctx.lineTo(-9, -2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(4, -2);
+          ctx.lineTo(0, 2);
+          ctx.lineTo(-4, -2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(9, -2);
+          ctx.lineTo(0, 10);
+          ctx.lineTo(-9, -2);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (it.kind === 'magnet') ctx.fillText('🧲', ix, by);
+          else if (it.kind === 'giant') ctx.fillText('🍄', ix, by);
+          else if (it.kind === 'baby') ctx.fillText('💚', ix, by);
+          else if (it.kind === 'weak') ctx.fillText('⭐', ix, by);
+        }
       }
 
       for (const en of enemies) {
