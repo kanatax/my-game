@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NIGHT RUNNER（ナイトランナー）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040712;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    .font-display {
+      font-family: 'Orbitron', 'Inter', sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* カスタム音量スライダー */
+    .volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 82px;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      cursor: pointer;
+      border: 2px solid #e0f2fe;
+    }
+    .volume-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      cursor: pointer;
+      border: 2px solid #e0f2fe;
+    }
+    /* ガラス風HUDパネル */
+    .glass-panel {
+      background: rgba(8, 15, 32, 0.58);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow: 0 8px 32px rgba(2, 6, 23, 0.45);
+    }
+    /* ゲーム用スタイリッシュボタン */
+    .neon-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #e11d48 100%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .neon-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 34px rgba(56, 189, 248, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      filter: brightness(1.08);
+    }
+    .neon-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { text-shadow: 0 0 14px rgba(56, 189, 248, 0.75), 0 0 36px rgba(56, 189, 248, 0.35); }
+      50% { text-shadow: 0 0 22px rgba(244, 63, 94, 0.85), 0 0 48px rgba(56, 189, 248, 0.55); }
+    }
+    .title-glow {
+      animation: pulseGlow 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#040712]">
+  <!-- ゲーム描画キャンバス -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 上部HUD（スコア・進捗バー・BGM音量） -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-col gap-2 p-3 sm:p-4">
+    <div class="flex items-start justify-between gap-2">
+      <!-- 左：スコア＆コンボ -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 sm:gap-5">
+        <div>
+          <div class="text-[10px] tracking-widest text-sky-300/80 uppercase font-semibold">Score</div>
+          <div id="hudScore" class="font-display text-lg sm:text-2xl font-extrabold text-white leading-tight">0</div>
+        </div>
+        <div class="h-7 w-px bg-sky-400/20"></div>
+        <div>
+          <div class="text-[10px] tracking-widest text-rose-300/80 uppercase font-semibold">Orbs</div>
+          <div id="hudOrbs" class="font-display text-sm sm:text-lg font-bold text-rose-300 leading-tight">0</div>
+        </div>
+        <div id="comboBadge" class="hidden sm:flex flex-col items-center px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-400/35">
+          <span class="text-[9px] tracking-widest text-sky-300 font-bold">COMBO</span>
+          <span id="hudCombo" class="font-display text-sm font-black text-sky-200 leading-none">x1</span>
+        </div>
+      </div>
+
+      <!-- 中央（デスクトップ）：現在のエリア名 -->
+      <div class="hidden md:flex flex-col items-center glass-panel rounded-2xl px-4 py-1.5">
+        <div class="text-[9px] tracking-[0.25em] text-sky-300/80 uppercase font-semibold">Zone</div>
+        <div id="hudZone" class="text-xs font-bold tracking-wider text-white">01 RAINY ALLEY</div>
+      </div>
+
+      <!-- 右：ハイスコア & BGMコントロール -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <div class="hidden sm:flex glass-panel rounded-2xl px-3.5 py-2 flex-col items-end">
+          <span class="text-[10px] tracking-widest text-slate-300/80 font-semibold">BEST</span>
+          <span id="hudBest" class="font-display text-sm font-bold text-sky-300 leading-tight">0</span>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2">
+          <button id="bgmToggleBtn" type="button" aria-label="BGM ON/OFF"
+            class="flex items-center justify-center w-8 h-8 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 transition">
+            <!-- オン時のアイコン -->
+            <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <!-- オフ時のアイコン -->
+            <svg id="iconSoundOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="78" class="volume-slider" aria-label="BGM音量調整" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ステージ進行バー (0%〜100%) -->
+    <div class="w-full max-w-2xl mx-auto px-1">
+      <div class="flex items-center justify-between text-[10px] font-display tracking-widest text-sky-200/85 mb-1">
+        <span>ENDLESS RUN</span>
+        <span id="progressText">0m</span>
+        <span id="nextThemeText">NEXT THEME</span>
+      </div>
+      <div class="relative w-full h-2 rounded-full bg-slate-900/75 border border-sky-400/25 overflow-hidden">
+        <div id="progressBar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-rose-500 transition-[width] duration-75" style="width: 0%;"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- スマホ用・専用スライド & ジャンプ操作ボタン（プレイ中のみ表示） -->
+  <div id="mobileControls" class="hidden fixed bottom-4 left-0 right-0 z-20 px-4 flex items-end justify-between pointer-events-none">
+    <button id="slideBtn" type="button"
+      class="pointer-events-auto glass-panel rounded-2xl px-6 py-4 flex flex-col items-center justify-center active:scale-95 transition border-sky-400/45 shadow-lg">
+      <svg class="w-6 h-6 text-sky-300 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 5v14"></path>
+        <path d="m19 12-7 7-7-7"></path>
+      </svg>
+      <span class="text-[11px] font-bold tracking-wider text-sky-100">SLIDE</span>
+    </button>
+    <button id="jumpBtn" type="button"
+      class="pointer-events-auto glass-panel rounded-2xl px-6 py-4 flex flex-col items-center justify-center active:scale-95 transition border-rose-400/45 shadow-lg">
+      <svg class="w-6 h-6 text-rose-300 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 19V5"></path>
+        <path d="m5 12 7-7 7 7"></path>
+      </svg>
+      <span class="text-[11px] font-bold tracking-wider text-rose-100">JUMP</span>
+    </button>
+  </div>
+
+  <!-- タイトルオーバーレイ -->
+  <section id="titleOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center px-6 text-center bg-gradient-to-b from-[#030611]/70 via-[#05091a]/55 to-[#030611]/85">
+    <div class="glass-panel rounded-3xl p-7 sm:p-10 max-w-lg w-full border border-sky-400/30">
+      <div class="inline-block px-3 py-1 mb-3 rounded-full text-[11px] font-display tracking-[0.22em] text-sky-200 bg-sky-500/15 border border-sky-400/35">
+        TOKYO NIGHT PARKOUR
+      </div>
+      <h1 class="font-display title-glow text-4xl sm:text-5xl font-black tracking-wider text-white mb-2">
+        NIGHT RUNNER
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 mb-6 leading-relaxed">
+        雨とネオンの東京夜景をどこまでも駆け抜けろ！<br />
+        距離に応じて移り変わる幻想的な空と街並みの中、電線グラインドやスライディングで記録に挑戦しよう。
+      </p>
+
+      <div class="grid grid-cols-2 gap-2.5 text-left text-xs mb-6">
+        <div class="rounded-xl bg-slate-900/65 border border-slate-700/70 p-2.5">
+          <div class="text-sky-300 font-bold mb-0.5">ジャンプ / 二段ジャンプ</div>
+          <div class="text-slate-300">Space / ↑ / タップ</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/65 border border-slate-700/70 p-2.5">
+          <div class="text-rose-300 font-bold mb-0.5">スライディング</div>
+          <div class="text-slate-300">↓ / S / 下スワイプ</div>
+        </div>
+      </div>
+
+      <button id="startBtn" type="button" class="neon-btn w-full rounded-2xl py-3.5 text-base sm:text-lg font-display font-black tracking-[0.18em] text-white cursor-pointer">
+        START RUN
+      </button>
+    </div>
+  </section>
+
+  <!-- ゲームオーバー / クリア リザルトオーバーレイ -->
+  <section id="resultOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center px-5 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-7 sm:p-9 max-w-md w-full text-center border border-sky-400/35">
+      <div id="resultSubtitle" class="font-display text-xs tracking-[0.25em] text-rose-300 font-bold mb-1">STAGE FAILED</div>
+      <h2 id="resultTitle" class="font-display text-3xl sm:text-4xl font-black text-white mb-4">CRASHED</h2>
+
+      <!-- クリアランクバッジ（ゴール時表示） -->
+      <div id="rankContainer" class="hidden mb-4">
+        <span class="text-[10px] tracking-[0.25em] text-slate-300 uppercase">Clear Rank</span>
+        <div id="resultRank" class="font-display text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-sky-200 via-sky-400 to-rose-400 drop-shadow-[0_0_20px_rgba(56,189,248,0.65)]">S</div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-sm mb-6">
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-700/70 p-3">
+          <div class="text-[10px] tracking-widest text-slate-400 uppercase">Score</div>
+          <div id="resultScore" class="font-display text-xl font-bold text-white">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-700/70 p-3">
+          <div class="text-[10px] tracking-widest text-slate-400 uppercase">Time</div>
+          <div id="resultTime" class="font-display text-xl font-bold text-sky-300">0.0s</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-700/70 p-3">
+          <div class="text-[10px] tracking-widest text-slate-400 uppercase">Orbs</div>
+          <div id="resultOrbs" class="font-display text-lg font-bold text-rose-300">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-700/70 p-3">
+          <div class="text-[10px] tracking-widest text-slate-400 uppercase">Max Combo</div>
+          <div id="resultCombo" class="font-display text-lg font-bold text-amber-300">0</div>
+        </div>
+      </div>
+
+      <button id="retryBtn" type="button" class="neon-btn w-full rounded-2xl py-3.5 text-base font-display font-black tracking-[0.18em] text-white cursor-pointer">
+        RUN AGAIN
+      </button>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. Web Audio API : 124 BPM "Dancing Reed"風 フューチャージャズBGM & リアルSFX
+      // =========================================================================
+      class UrbanAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.bgmBus = null;
+          this.duckGain = null;
+          this.sfxGain = null;
+          this.enabled = true;
+          this.volume = 0.78;
+          this.intervalId = null;
+          this.step = 0;
+          this.bpm = 124;
+
+          this.pinkNoiseBuffer = null;
+          this.whiteNoiseBuffer = null;
+          this.lastLeadFreq = 0;
+
+          // 持続音（電線グラインド）
+          this.grindGain = null;
+          this.grindOsc = null;
+          this.grindFilter = null;
+          this.isGrinding = false;
+        }
+
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            return;
+          }
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+
+            // マスターコンプレッサー（音圧を保ちつつクリップ防止）
+            const compressor = this.ctx.createDynamicsCompressor();
+            compressor.threshold.value = -14;
+            compressor.knee.value = 18;
+            compressor.ratio.value = 4.5;
+            compressor.attack.value = 0.005;
+            compressor.release.value = 0.14;
+            compressor.connect(this.ctx.destination);
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.enabled ? this.volume : 0;
+            this.masterGain.connect(compressor);
+
+            // サイドチェインダッキング用バス
+            this.duckGain = this.ctx.createGain();
+            this.duckGain.gain.value = 1.0;
+            this.duckGain.connect(this.masterGain);
+
+            this.bgmBus = this.ctx.createGain();
+            this.bgmBus.gain.value = 0.85;
+            this.bgmBus.connect(this.duckGain);
+
+            this.sfxGain = this.ctx.createGain();
+            this.sfxGain.gain.value = 0.9;
+            this.sfxGain.connect(this.masterGain);
+
+            // ノイズバッファ生成（スライドの摩擦音やドラム用）
+            this.createNoiseBuffers();
+            this.setupGrindLoop();
+          } catch (e) {
+            // AudioContext未対応環境でもゲームが止まらないよう無視
+          }
+        }
+
+        createNoiseBuffers() {
+          const sampleRate = this.ctx.sampleRate;
+          const len = sampleRate * 2;
+
+          // ホワイトノイズ
+          const white = this.ctx.createBuffer(1, len, sampleRate);
+          const wData = white.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            wData[i] = Math.random() * 2 - 1;
+          }
+          this.whiteNoiseBuffer = white;
+
+          // ピンクノイズ（ウェットアスファルトの自然な摩擦感）
+          const pink = this.ctx.createBuffer(1, len, sampleRate);
+          const pData = pink.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            pData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+            b6 = w * 0.115926;
+          }
+          this.pinkNoiseBuffer = pink;
+        }
+
+        setupGrindLoop() {
+          // 金属レール／電線グラインド用の持続音
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.whiteNoiseBuffer;
+          src.loop = true;
+
+          this.grindFilter = this.ctx.createBiquadFilter();
+          this.grindFilter.type = 'bandpass';
+          this.grindFilter.frequency.value = 2600;
+          this.grindFilter.Q.value = 4.2;
+
+          this.grindOsc = this.ctx.createOscillator();
+          this.grindOsc.type = 'sawtooth';
+          this.grindOsc.frequency.value = 210;
+
+          const oscGain = this.ctx.createGain();
+          oscGain.gain.value = 0.14;
+
+          this.grindGain = this.ctx.createGain();
+          this.grindGain.gain.value = 0.0;
+
+          src.connect(this.grindFilter);
+          this.grindFilter.connect(this.grindGain);
+          this.grindOsc.connect(oscGain);
+          oscGain.connect(this.grindGain);
+          this.grindGain.connect(this.sfxGain);
+
+          src.start();
+          this.grindOsc.start();
+        }
+
+        setGrinding(active) {
+          if (!this.ctx || !this.grindGain) return;
+          if (this.isGrinding === active) return;
+          this.isGrinding = active;
+          const now = this.ctx.currentTime;
+          this.grindGain.gain.cancelScheduledValues(now);
+          this.grindGain.gain.setTargetAtTime(active ? 0.24 : 0.0, now, 0.03);
+        }
+
+        setVolume(val) {
+          this.volume = Math.max(0, Math.min(1, val));
+          if (this.masterGain && this.ctx && this.enabled) {
+            this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+          }
+        }
+
+        setEnabled(flag) {
+          this.enabled = flag;
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(flag ? this.volume : 0, this.ctx.currentTime, 0.05);
+          }
+        }
+
+        playNoiseBurst(time, duration, freq, volume, type = 'highpass', q = 1, dest = null) {
+          if (!this.ctx || !this.whiteNoiseBuffer) return;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.whiteNoiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = type;
+          filter.frequency.setValueAtTime(freq, time);
+          filter.Q.value = q;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(volume, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(dest || this.sfxGain);
+          src.start(time);
+          src.stop(time + duration + 0.02);
+        }
+
+        // リアルなウェットアスファルト・スライド音
+        playSlide() {
+          if (!this.ctx || !this.enabled || !this.pinkNoiseBuffer) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.pinkNoiseBuffer;
+
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.Q.value = 1.8;
+          bp.frequency.setValueAtTime(1450, now);
+          bp.frequency.exponentialRampToValueAtTime(480, now + 0.38);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.36, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+          src.connect(bp);
+          bp.connect(gain);
+          gain.connect(this.sfxGain);
+          src.start(now);
+          src.stop(now + 0.46);
+
+          // 鋭いエッジの初速フーッという空気切り音
+          this.playNoiseBurst(now, 0.16, 2600, 0.14, 'highpass', 0.9, this.sfxGain);
+        }
+
+        playJump(isDouble = false) {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = isDouble ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(isDouble ? 290 : 185, now);
+          osc.frequency.exponentialRampToValueAtTime(isDouble ? 620 : 410, now + 0.14);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+
+        playOrb(combo = 1) {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const baseFreq = 659.25 * Math.pow(1.06, Math.min(combo, 10));
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.setValueAtTime(baseFreq * 1.5, now + 0.055);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        }
+
+        playCrash() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          this.playNoiseBurst(now, 0.35, 900, 0.42, 'lowpass', 0.8, this.sfxGain);
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        }
+
+        playGoal() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const notes = [587.33, 739.99, 880.00, 1174.66, 1479.98];
+          notes.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.09;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+            osc.connect(gain);
+            gain.connect(this.sfxGain);
+            osc.start(t);
+            osc.stop(t + 0.58);
+          });
+        }
+
+        // 124 BPM "Dancing Reed"風 Gmaj7 -> Em9 -> Cmaj7 -> D9 リードシンセBGM
+        startBGM() {
+          if (this.intervalId) return;
+          this.step = 0;
+          const stepMs = (60 / this.bpm / 4) * 1000;
+
+          if (this.masterGain && this.ctx && this.enabled) {
+            this.masterGain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+            this.masterGain.gain.linearRampToValueAtTime(this.volume, this.ctx.currentTime + 0.65);
+          }
+
+          const chords = [
+            [196.00, 246.94, 293.66, 369.99],         // Gmaj7
+            [164.81, 196.00, 246.94, 293.66, 369.99], // Em9
+            [130.81, 164.81, 196.00, 246.94],         // Cmaj7
+            [146.83, 185.00, 220.00, 261.63, 329.63]  // D9
+          ];
+
+          const bassSeq = [
+            [98.00, 0, 196.00, 0, 98.00, 0, 146.83, 123.47, 98.00, 0, 196.00, 0, 185.00, 164.81, 146.83, 0],
+            [82.41, 0, 164.81, 0, 82.41, 0, 123.47, 146.83, 82.41, 0, 164.81, 0, 146.83, 123.47, 110.00, 0],
+            [65.41, 0, 130.81, 0, 65.41, 0, 98.00, 123.47, 65.41, 0, 130.81, 0, 146.83, 123.47, 98.00, 0],
+            [73.42, 0, 146.83, 0, 73.42, 0, 110.00, 130.81, 146.83, 0, 185.00, 0, 164.81, 146.83, 123.47, 0]
+          ];
+
+          const leadA = [
+            [587.33, 0, 739.99, 783.99, 0, 987.77, 0, 880.00, 783.99, 0, 659.25, 0, 587.33, 0, 0, 0],
+            [659.25, 0, 783.99, 987.77, 0, 880.00, 783.99, 0, 739.99, 0, 587.33, 0, 493.88, 0, 0, 0],
+            [523.25, 0, 659.25, 783.99, 0, 987.77, 0, 783.99, 659.25, 0, 587.33, 0, 659.25, 0, 0, 0],
+            [739.99, 0, 880.00, 0, 987.77, 0, 880.00, 739.99, 659.25, 0, 587.33, 659.25, 739.99, 0, 0, 0]
+          ];
+
+          const leadB = [
+            [987.77, 0, 880.00, 987.77, 1174.66, 0, 987.77, 0, 880.00, 783.99, 0, 659.25, 783.99, 0, 0, 0],
+            [987.77, 0, 1174.66, 1318.51, 0, 1174.66, 987.77, 0, 880.00, 0, 783.99, 0, 739.99, 0, 0, 0],
+            [1046.50, 0, 987.77, 783.99, 0, 659.25, 783.99, 0, 987.77, 0, 880.00, 0, 783.99, 0, 0, 0],
+            [1174.66, 0, 1046.50, 987.77, 0, 880.00, 0, 739.99, 880.00, 0, 987.77, 1174.66, 1479.98, 0, 0, 0]
+          ];
+
+          this.intervalId = setInterval(() => {
+            if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const bar16 = Math.floor(this.step / 16) % 16;
+            const bar = bar16 % 4;
+            const s = this.step % 16;
+            const swing = (s % 2 === 1) ? 0.015 : 0;
+            const t = now + swing;
+
+            // キック & サイドチェインダッキング
+            if (s === 0 || s === 4 || s === 8 || s === 12 || (bar === 3 && s === 14)) {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(168, now);
+              osc.frequency.exponentialRampToValueAtTime(44, now + 0.12);
+              gain.gain.setValueAtTime(0.72, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(now);
+              osc.stop(now + 0.26);
+
+              this.duckGain.gain.cancelScheduledValues(now);
+              this.duckGain.gain.setValueAtTime(0.45, now);
+              this.duckGain.gain.exponentialRampToValueAtTime(1.0, now + 0.22);
+            }
+
+            // クラップ / スネア
+            if (s === 4 || s === 12) {
+              this.playNoiseBurst(t, 0.14, 1850, 0.26, 'bandpass', 1.1, this.bgmBus);
+              this.playNoiseBurst(t + 0.014, 0.18, 3600, 0.13, 'highpass', 0.8, this.bgmBus);
+            }
+
+            // ハイハット / シェイカー
+            if (s === 2 || s === 6 || s === 10 || s === 14) {
+              this.playNoiseBurst(t, 0.12, 8600, 0.11, 'highpass', 0.7, this.bgmBus);
+            } else {
+              this.playNoiseBurst(t, 0.032, 9600, (s % 2 === 0 ? 0.055 : 0.032), 'highpass', 0.9, this.bgmBus);
+            }
+
+            // 弾むシンセ/スラップベース
+            const bassFreq = bassSeq[bar][s];
+            if (bassFreq > 0) {
+              const bOsc = this.ctx.createOscillator();
+              const bFilter = this.ctx.createBiquadFilter();
+              const bGain = this.ctx.createGain();
+              bOsc.type = 'sawtooth';
+              bOsc.frequency.setValueAtTime(bassFreq, t);
+              bFilter.type = 'lowpass';
+              bFilter.frequency.setValueAtTime(920, t);
+              bFilter.frequency.exponentialRampToValueAtTime(220, t + 0.14);
+              bGain.gain.setValueAtTime(0.24, t);
+              bGain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+              bOsc.connect(bFilter);
+              bFilter.connect(bGain);
+              bGain.connect(this.bgmBus);
+              bOsc.start(t);
+              bOsc.stop(t + 0.18);
+            }
+
+            // スパークリング・エレピコード
+            if (s === 0 || s === 3 || s === 6 || s === 10 || s === 14) {
+              chords[bar].forEach((freq) => {
+                const cOsc = this.ctx.createOscillator();
+                const cFilter = this.ctx.createBiquadFilter();
+                const cGain = this.ctx.createGain();
+                cOsc.type = 'triangle';
+                cOsc.frequency.setValueAtTime(freq, t);
+                cFilter.type = 'lowpass';
+                cFilter.frequency.setValueAtTime(2600, t);
+                cFilter.frequency.exponentialRampToValueAtTime(850, t + 0.28);
+                cGain.gain.setValueAtTime(0.065, t);
+                cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+                cOsc.connect(cFilter);
+                cFilter.connect(cGain);
+                cGain.connect(this.bgmBus);
+                cOsc.start(t);
+                cOsc.stop(t + 0.36);
+              });
+            }
+
+            // 踊るリードシンセ（ビブラート & ポルタメント）
+            const phrase = (bar16 < 8) ? leadA[bar] : leadB[bar];
+            const note = phrase[s];
+            if (note > 0) {
+              const lOsc1 = this.ctx.createOscillator();
+              const lOsc2 = this.ctx.createOscillator();
+              const lFilter = this.ctx.createBiquadFilter();
+              const lGain = this.ctx.createGain();
+              const lfo = this.ctx.createOscillator();
+              const lfoGain = this.ctx.createGain();
+
+              lOsc1.type = 'sawtooth';
+              lOsc2.type = 'square';
+              const startFreq = this.lastLeadFreq > 0 ? this.lastLeadFreq : note;
+              lOsc1.frequency.setValueAtTime(startFreq, t);
+              lOsc1.frequency.exponentialRampToValueAtTime(note, t + 0.025);
+              lOsc2.frequency.setValueAtTime(startFreq, t);
+              lOsc2.frequency.exponentialRampToValueAtTime(note, t + 0.025);
+              lOsc2.detune.value = 5;
+              this.lastLeadFreq = note;
+
+              lfo.frequency.value = 5.6;
+              lfoGain.gain.value = 5.5;
+              lfo.connect(lfoGain);
+              lfoGain.connect(lOsc1.frequency);
+              lfoGain.connect(lOsc2.frequency);
+
+              lFilter.type = 'lowpass';
+              lFilter.Q.value = 2.4;
+              lFilter.frequency.setValueAtTime(3400, t);
+              lFilter.frequency.exponentialRampToValueAtTime(1100, t + 0.24);
+
+              lGain.gain.setValueAtTime(0.001, t);
+              lGain.gain.linearRampToValueAtTime(0.105, t + 0.015);
+              lGain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+              lOsc1.connect(lFilter);
+              lOsc2.connect(lFilter);
+              lFilter.connect(lGain);
+              lGain.connect(this.bgmBus);
+
+              lfo.start(t);
+              lOsc1.start(t);
+              lOsc2.start(t);
+              lfo.stop(t + 0.3);
+              lOsc1.stop(t + 0.3);
+              lOsc2.stop(t + 0.3);
+            }
+
+            this.step++;
+          }, stepMs);
+        }
+
+        stopBGM() {
+          if (this.intervalId) {
+            clearInterval(this.intervalId);
+            this.intervalId = null;
+          }
+          this.setGrinding(false);
+        }
+      }
+
+      const audio = new UrbanAudioEngine();
+
+      // =========================================================================
+      // 2. ゲーム定数・DOM参照・状態管理
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hudScore = document.getElementById('hudScore');
+      const hudOrbs = document.getElementById('hudOrbs');
+      const hudCombo = document.getElementById('hudCombo');
+      const hudBest = document.getElementById('hudBest');
+      const hudZone = document.getElementById('hudZone');
+      const progressBar = document.getElementById('progressBar');
+      const progressText = document.getElementById('progressText');
+
+      const titleOverlay = document.getElementById('titleOverlay');
+      const resultOverlay = document.getElementById('resultOverlay');
+      const resultSubtitle = document.getElementById('resultSubtitle');
+      const resultTitle = document.getElementById('resultTitle');
+      const rankContainer = document.getElementById('rankContainer');
+      const resultRank = document.getElementById('resultRank');
+      const resultScore = document.getElementById('resultScore');
+      const resultTime = document.getElementById('resultTime');
+      const resultOrbs = document.getElementById('resultOrbs');
+      const resultCombo = document.getElementById('resultCombo');
+
+      const startBtn = document.getElementById('startBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const bgmToggleBtn = document.getElementById('bgmToggleBtn');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const mobileControls = document.getElementById('mobileControls');
+      const slideBtn = document.getElementById('slideBtn');
+      const jumpBtn = document.getElementById('jumpBtn');
+
+      const STAGE_LENGTH = 14000;
+      const STORAGE_KEY = 'night_runner_best_v2';
+      const BASE_SPEED = 455;
+      const THEME_INTERVAL = 2500; // 背景テーマが切り替わる距離
+      const GRAVITY = 2150;
+      const JUMP_VEL = -760;
+      const DOUBLE_JUMP_VEL = -690;
+
+      let viewW = 1280;
+      let viewH = 720;
+      let dpr = 1;
+      let worldBaseY = 500; // 基準の地面高さ
+
+      let gameState = 'title'; // title | playing | gameover | clear
+      let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      hudBest.textContent = bestScore.toLocaleString();
+
+      let worldTime = 0;
+      let runTime = 0;
+      let cameraX = 0;
+      let cameraY = 0;
+      let shakeTime = 0;
+      let shakePower = 0;
+
+      let score = 0;
+      let orbCount = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let comboTimer = 0;
+
+      // 入力状態（0.22秒入力バッファ + 長押し対応）
+      let slideHeld = false;
+      let slideBufferTimer = 0;
+      let jumpBufferTimer = 0;
+      let touchStartY = null;
+      let touchId = null;
+
+      // プレイヤー状態
+      const player = {
+        x: 160,
+        y: 360,
+        w: 32,
+        h: 68,
+        vx: BASE_SPEED,
+        vy: 0,
+        grounded: false,
+        onWire: false,
+        jumpsLeft: 2,
+        isSliding: false,
+        slideTimer: 0,
+        slideBlend: 0, // 0=立ち/走行, 1=完全スライディング
+        isFlipping: false,
+        flipAngle: 0,
+        runCycle: 0,
+        scarfPoints: [],
+        afterimages: []
+      };
+
+      // =========================================================================
+      // 3. エンドレス固定パターン生成 & 移り変わる背景テーマ
+      // =========================================================================
+      const THEMES = [
+        {
+          name: '01 MIDNIGHT TOKYO',
+          sky: ['#040714', '#0b1129', '#171333', '#23163b'],
+          neon: '#38bdf8',
+          far: '#090e22',
+          mid: '#0b1228'
+        },
+        {
+          name: '02 CRIMSON NEON',
+          sky: ['#0d040c', '#1f081b', '#360d28', '#2a0918'],
+          neon: '#fb7185',
+          far: '#140610',
+          mid: '#1b0816'
+        },
+        {
+          name: '03 EMERALD CYBER',
+          sky: ['#030d12', '#062028', '#09343b', '#07222b'],
+          neon: '#2dd4bf',
+          far: '#041217',
+          mid: '#061a21'
+        },
+        {
+          name: '04 VIOLET DAWN',
+          sky: ['#08061a', '#160d36', '#2e164f', '#421d52'],
+          neon: '#c084fc',
+          far: '#0d0924',
+          mid: '#140e32'
+        }
+      ];
+
+      let platforms = [];
+      let wires = [];
+      let obstacles = [];
+      let orbs = [];
+      let particles = [];
+      let rainDrops = [];
+      let bgLayers = { far: [], mid: [], signs: [] };
+      let generatedUntilX = 0;
+      let lastEndDy = 0;
+      let currentThemeIndex = 0;
+      let chunkIndex = 0;
+
+      function getCurrentTheme() {
+        return THEMES[Math.floor(Math.max(0, player.x) / THEME_INTERVAL) % THEMES.length];
+      }
+
+      function initEndlessStage() {
+        platforms = [];
+        wires = [];
+        obstacles = [];
+        orbs = [];
+        generatedUntilX = -200;
+        lastEndDy = 0;
+        currentThemeIndex = 0;
+        chunkIndex = 0;
+
+        // スタート直後の安全な直線エリア
+        platforms.push({ x: -200, w: 1200, dy: 0, isSlope: false, endDy: 0, style: 'street' });
+        orbs.push({ x: 480, dy: -42, collected: false, phase: 0 });
+        orbs.push({ x: 640, dy: -42, collected: false, phase: 0.6 });
+        generatedUntilX = 1000;
+
+        ensureStageGenerated();
+      }
+
+      function appendChunk() {
+        const startX = generatedUntilX;
+        const baseDy = lastEndDy;
+        const addPlat = (dx, w, dy, isSlope = false, endDy = dy, style = 'rooftop') => {
+          platforms.push({ x: startX + dx, w, dy, isSlope, endDy, style });
+        };
+        const addWire = (dx1, dy1, dx2, dy2, sag = 42) => {
+          wires.push({ x1: startX + dx1, dy1, x2: startX + dx2, dy2, sag });
+        };
+        const addLowObs = (dx, dy, w = 38, h = 40, type = 'ac') => {
+          obstacles.push({ x: startX + dx, w, h, dy, kind: 'low', type });
+        };
+        const addHighObs = (dx, dy, w = 150, h = 48, clearance = 42, type = 'neon') => {
+          obstacles.push({ x: startX + dx, w, h, dy, clearance, kind: 'high', type });
+        };
+        const addOrb = (dx, dy, phase = 0) => {
+          orbs.push({ x: startX + dx, dy, collected: false, phase });
+        };
+
+        // ランダムではなく、決まった順番でパルクールチャンクをループ連結
+        const pattern = chunkIndex % 5;
+        chunkIndex++;
+        const clampedBase = Math.max(-130, Math.min(80, baseDy));
+
+        if (pattern === 0) {
+          // チャンクA：ゆとりのある屋上ダッシュ + 看板スライディング
+          const gap = 120;
+          const dy = Math.max(-120, Math.min(60, clampedBase - 25));
+          addPlat(gap, 980, dy, false, dy, 'rooftop');
+          addHighObs(gap + 280, dy, 165, 50, 42, 'neon');
+          addOrb(gap + 362, dy - 18, 0.2);
+          addLowObs(gap + 720, dy, 38, 38, 'ac');
+          addOrb(gap + 739, dy - 95, 0.8);
+          generatedUntilX = startX + gap + 980;
+          lastEndDy = dy;
+        } else if (pattern === 1) {
+          // チャンクB：電線グラインド区間（着地後の余白を広めに）
+          const wireLen = 620;
+          const endDy = Math.max(-140, Math.min(60, clampedBase - 35));
+          addWire(60, clampedBase - 15, 60 + wireLen, endDy - 15, 44);
+          addOrb(60 + wireLen * 0.5, (clampedBase + endDy) * 0.5 - 2, 0.6);
+          addPlat(60 + wireLen + 45, 660, endDy, false, endDy, 'rooftop');
+          generatedUntilX = startX + 60 + wireLen + 705;
+          lastEndDy = endDy;
+        } else if (pattern === 2) {
+          // チャンクC：スロープ急降下 + 余裕のある着地
+          const gap = 110;
+          const endDy = Math.min(110, clampedBase + 85);
+          addPlat(gap, 720, clampedBase, true, endDy, 'slope');
+          addOrb(gap + 360, (clampedBase + endDy) * 0.5 - 40, 0.5);
+          addPlat(gap + 720, 680, endDy, false, endDy, 'street');
+          addLowObs(gap + 1080, endDy, 40, 40, 'crate');
+          addOrb(gap + 1100, endDy - 95, 1.1);
+          generatedUntilX = startX + gap + 1400;
+          lastEndDy = endDy;
+        } else if (pattern === 3) {
+          // チャンクD：リズムよく滑るネオン看板区間
+          const gap = 130;
+          const dy = Math.max(-110, Math.min(60, clampedBase));
+          addPlat(gap, 1140, dy, false, dy, 'bridge');
+          addHighObs(gap + 240, dy, 160, 52, 42, 'pipe');
+          addOrb(gap + 320, dy - 18, 0.3);
+          addHighObs(gap + 740, dy, 160, 52, 42, 'neon');
+          addOrb(gap + 820, dy - 18, 0.9);
+          generatedUntilX = startX + gap + 1140;
+          lastEndDy = dy;
+        } else {
+          // チャンクE：ハイスピードジャンプ & ステップ屋上
+          const gap1 = 120;
+          const dy1 = Math.max(-130, clampedBase - 30);
+          addPlat(gap1, 580, dy1, false, dy1, 'rooftop');
+          addOrb(gap1 + 290, dy1 - 48, 0.4);
+          const gap2 = 135;
+          const dy2 = Math.min(70, dy1 + 40);
+          addPlat(gap1 + 580 + gap2, 640, dy2, false, dy2, 'rooftop');
+          addLowObs(gap1 + 580 + gap2 + 340, dy2, 38, 38, 'ac');
+          addOrb(gap1 + 580 + gap2 + 359, dy2 - 96, 1.2);
+          generatedUntilX = startX + gap1 + 580 + gap2 + 640;
+          lastEndDy = dy2;
+        }
+      }
+
+      function ensureStageGenerated() {
+        while (generatedUntilX < player.x + viewW + 1800) {
+          appendChunk();
+        }
+        // 画面外後方の古いオブジェクトを削除して無限に軽く走れるようにする
+        const pruneX = cameraX - 600;
+        if (platforms.length > 24) {
+          platforms = platforms.filter(p => p.x + p.w > pruneX);
+        }
+        if (wires.length > 16) {
+          wires = wires.filter(w => w.x2 > pruneX);
+        }
+        if (obstacles.length > 24) {
+          obstacles = obstacles.filter(o => o.x + o.w > pruneX);
+        }
+        if (orbs.length > 40) {
+          orbs = orbs.filter(o => !o.collected && o.x > pruneX);
+        }
+      }
+
+      // 背景都市（遠景・中景ビル群・ネオン看板・雨粒）を生成
+      function buildBackgroundCity() {
+        bgLayers = { far: [], mid: [], signs: [] };
+
+        // 遠景スカイライン（超高層ビル群・幅 3200px ループ）
+        let fx = 0;
+        while (fx < 3200) {
+          const w = 65 + Math.random() * 115;
+          const h = 320 + Math.random() * 340;
+          const hasSpire = Math.random() < 0.45;
+          bgLayers.far.push({
+            x: fx,
+            w,
+            h,
+            hasSpire,
+            spireH: 35 + Math.random() * 75,
+            blinkOffset: Math.random() * Math.PI * 2
+          });
+          fx += w + 4 + Math.random() * 12;
+        }
+
+        // 中景ビル群 & 窓明かり & 縦ネオン看板（高層化・幅 3200px ループ）
+        const neonColors = ['#38bdf8', '#f43f5e', '#c084fc', '#2dd4bf'];
+        let mx = 0;
+        while (mx < 3200) {
+          const w = 85 + Math.random() * 125;
+          const h = 260 + Math.random() * 290;
+          const cols = Math.floor((w - 16) / 18);
+          const rows = Math.floor((h - 32) / 22);
+          const lit = [];
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (Math.random() < 0.28) {
+                lit.push({ r, c, warm: Math.random() < 0.35 });
+              }
+            }
+          }
+          bgLayers.mid.push({ x: mx, w, h, lit });
+
+          if (Math.random() < 0.72) {
+            bgLayers.signs.push({
+              x: mx + 10 + Math.random() * Math.max(10, w - 26),
+              yOffset: 160 + Math.random() * Math.max(60, h - 180),
+              h: 48 + Math.random() * 88,
+              color: neonColors[Math.floor(Math.random() * neonColors.length)]
+            });
+          }
+          mx += w + 10 + Math.random() * 24;
+        }
+
+        // 雨粒生成
+        rainDrops = [];
+        for (let i = 0; i < 110; i++) {
+          rainDrops.push({
+            x: Math.random() * (viewW + 180),
+            y: Math.random() * viewH,
+            len: 12 + Math.random() * 18,
+            speed: 520 + Math.random() * 420
+          });
+        }
+      }
+
+      // =========================================================================
+      // 4. リサイズ & 座標ユーティリティ
+      // =========================================================================
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        worldBaseY = Math.round(viewH * 0.68);
+        if (bgLayers.far.length === 0) buildBackgroundCity();
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      function getPlatformY(p, x) {
+        if (!p.isSlope) return worldBaseY + p.dy;
+        const t = Math.max(0, Math.min(1, (x - p.x) / p.w));
+        return worldBaseY + p.dy + (p.endDy - p.dy) * t;
+      }
+
+      function getWireY(wire, x) {
+        const t = Math.max(0, Math.min(1, (x - wire.x1) / (wire.x2 - wire.x1)));
+        const sag = 4 * t * (1 - t) * wire.sag;
+        return worldBaseY + wire.dy1 + (wire.dy2 - wire.dy1) * t + sag;
+      }
+
+      function isUnderCeiling() {
+        const px = player.x + player.w * 0.5;
+        for (const o of obstacles) {
+          if (o.kind === 'high' && px >= o.x - 10 && px <= o.x + o.w + 10) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function spawnParticles(x, y, color, count = 6, speed = 220) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.PI + (Math.random() - 0.5) * 1.4;
+          const spd = speed * (0.4 + Math.random() * 0.8);
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            life: 0.25 + Math.random() * 0.28,
+            maxLife: 0.5,
+            size: 1.8 + Math.random() * 2.6,
+            color
+          });
+        }
+      }
+
+      function addShake(power = 7, duration = 0.2) {
+        shakePower = Math.max(shakePower, power);
+        shakeTime = Math.max(shakeTime, duration);
+      }
+
+      // =========================================================================
+      // 5. アクション入力（ジャンプ・二段ジャンプ・バッファ付きスライド）
+      // =========================================================================
+      function triggerJump() {
+        if (gameState !== 'playing') return;
+        jumpBufferTimer = 0.14;
+        if (player.grounded || player.onWire) {
+          player.vy = JUMP_VEL;
+          player.grounded = false;
+          player.onWire = false;
+          player.jumpsLeft = 1;
+          player.isSliding = false;
+          player.slideTimer = 0;
+          player.isFlipping = false;
+          player.flipAngle = 0;
+          audio.setGrinding(false);
+          audio.playJump(false);
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#38bdf8', 7, 170);
+          jumpBufferTimer = 0;
+        } else if (player.jumpsLeft > 0) {
+          player.vy = DOUBLE_JUMP_VEL;
+          player.jumpsLeft--;
+          player.isFlipping = true;
+          player.flipAngle = 0;
+          audio.playJump(true);
+          spawnParticles(player.x + player.w / 2, player.y + player.h * 0.7, '#f43f5e', 10, 220);
+          jumpBufferTimer = 0;
+        }
+      }
+
+      function activateSlide() {
+        player.isSliding = true;
+        player.slideTimer = Math.max(player.slideTimer, 0.42);
+        slideBufferTimer = 0;
+        audio.playSlide();
+        spawnParticles(player.x + 26, player.y + player.h - 2, '#38bdf8', 8, 190);
+      }
+
+      function triggerSlideDown() {
+        if (gameState !== 'playing') return;
+        slideHeld = true;
+        slideBufferTimer = 0.22; // 0.22秒の着地前先行入力バッファ
+        if (player.grounded && !player.onWire) {
+          activateSlide();
+        } else if (!player.grounded) {
+          // 空中で下を押した場合は高速急降下しつつ着地で即スライド
+          player.vy = Math.max(player.vy, 760);
+        }
+      }
+
+      function releaseSlide() {
+        slideHeld = false;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.repeat) return;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          if (gameState === 'title' || gameState === 'gameover' || gameState === 'clear') {
+            startGame();
+          } else if (gameState === 'playing') {
+            triggerJump();
+          }
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          triggerSlideDown();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          releaseSlide();
+        }
+      });
+
+      // タッチ／スワイプ操作（24pxのレスポンシブ下スワイプ判定）
+      canvas.addEventListener('touchstart', (e) => {
+        if (gameState !== 'playing') return;
+        const t = e.changedTouches[0];
+        touchId = t.identifier;
+        touchStartY = t.clientY;
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (gameState !== 'playing' || touchStartY === null) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchId) {
+            if (t.clientY - touchStartY > 24) {
+              triggerSlideDown();
+              touchStartY = null;
+            }
+          }
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (gameState !== 'playing') return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchId) {
+            if (touchStartY !== null) {
+              triggerJump();
+            }
+            touchStartY = null;
+            touchId = null;
+            releaseSlide();
+          }
+        }
+      }, { passive: true });
+
+      // 専用モバイルボタン
+      slideBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerSlideDown(); });
+      slideBtn.addEventListener('pointerup', (e) => { e.preventDefault(); releaseSlide(); });
+      slideBtn.addEventListener('pointerleave', releaseSlide);
+      jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerJump(); });
+
+      // =========================================================================
+      // 6. ゲーム進行（開始・リトライ・更新）
+      // =========================================================================
+      function resetPlayer() {
+        player.x = 160;
+        player.y = worldBaseY - player.h;
+        player.vx = BASE_SPEED;
+        player.vy = 0;
+        player.grounded = true;
+        player.onWire = false;
+        player.jumpsLeft = 2;
+        player.isSliding = false;
+        player.slideTimer = 0;
+        player.slideBlend = 0;
+        player.isFlipping = false;
+        player.flipAngle = 0;
+        player.runCycle = 0;
+        player.afterimages = [];
+        player.scarfPoints = [];
+        for (let i = 0; i < 10; i++) {
+          player.scarfPoints.push({ x: player.x - i * 8, y: player.y + 18 });
+        }
+      }
+
+      function startGame() {
+        audio.init();
+        audio.startBGM();
+        resetPlayer();
+        initEndlessStage();
+        particles = [];
+        score = 0;
+        orbCount = 0;
+        combo = 0;
+        maxCombo = 0;
+        comboTimer = 0;
+        runTime = 0;
+        cameraX = 0;
+        cameraY = 0;
+        slideHeld = false;
+        slideBufferTimer = 0;
+        jumpBufferTimer = 0;
+
+        gameState = 'playing';
+        titleOverlay.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        mobileControls.classList.remove('hidden');
+      }
+
+      function endGame(isClear) {
+        gameState = isClear ? 'clear' : 'gameover';
+        audio.setGrinding(false);
+        mobileControls.classList.add('hidden');
+
+        if (isClear) {
+          audio.playGoal();
+          score += 2500;
+        } else {
+          audio.playCrash();
+          addShake(14, 0.35);
+        }
+
+        if (score > bestScore) {
+          bestScore = Math.floor(score);
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+          hudBest.textContent = bestScore.toLocaleString();
+        }
+
+        resultScore.textContent = Math.floor(score).toLocaleString();
+        resultTime.textContent = `${runTime.toFixed(1)}s`;
+        resultOrbs.textContent = String(orbCount);
+        resultCombo.textContent = String(maxCombo);
+
+        if (isClear) {
+          resultSubtitle.textContent = 'STAGE CLEAR';
+          resultSubtitle.className = 'font-display text-xs tracking-[0.25em] text-sky-300 font-bold mb-1';
+          resultTitle.textContent = 'HELIPAD REACHED';
+          rankContainer.classList.remove('hidden');
+          let rank = 'C';
+          if (score >= 13500) rank = 'S';
+          else if (score >= 10500) rank = 'A';
+          else if (score >= 7500) rank = 'B';
+          resultRank.textContent = rank;
+        } else {
+          resultSubtitle.textContent = 'STAGE FAILED';
+          resultSubtitle.className = 'font-display text-xs tracking-[0.25em] text-rose-300 font-bold mb-1';
+          resultTitle.textContent = 'CRASHED';
+          rankContainer.classList.add('hidden');
+        }
+        resultOverlay.classList.remove('hidden');
+      }
+
+      function update(dt) {
+        worldTime += dt;
+
+        // 雨粒更新（タイトル画面でも美しく降らせる）
+        for (const r of rainDrops) {
+          r.x -= r.speed * 0.24 * dt;
+          r.y += r.speed * dt;
+          if (r.y > viewH + 20 || r.x < -30) {
+            r.x = Math.random() * (viewW + 180);
+            r.y = -30;
+          }
+        }
+
+        if (shakeTime > 0) {
+          shakeTime -= dt;
+          if (shakeTime <= 0) shakePower = 0;
+        }
+
+        if (gameState !== 'playing') return;
+
+        runTime += dt;
+        slideBufferTimer = Math.max(0, slideBufferTimer - dt);
+        jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) combo = 0;
+        }
+
+        // 少しずつスピードアップ（終盤に向けて疾走感アップ）
+        player.vx = Math.min(720, BASE_SPEED + runTime * 4.5);
+        player.x += player.vx * dt;
+        score += dt * (45 + combo * 4);
+        ensureStageGenerated();
+
+        // 重力と縦移動
+        const prevBottom = player.y + player.h;
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+
+        // 着地判定（プラットフォーム & スロープ & 電線グラインド）
+        let landed = false;
+        let onWireNow = false;
+        const footCenterX = player.x + player.w * 0.5;
+
+        // 1. 電線グラインド判定
+        if (player.vy >= -40) {
+          for (const wire of wires) {
+            if (footCenterX >= wire.x1 && footCenterX <= wire.x2) {
+              const wy = getWireY(wire, footCenterX);
+              if (prevBottom <= wy + 18 && player.y + player.h >= wy - 4) {
+                player.y = wy - player.h;
+                player.vy = 0;
+                landed = true;
+                onWireNow = true;
+                player.jumpsLeft = 2;
+                player.isFlipping = false;
+                player.flipAngle = 0;
+                score += dt * 110;
+                if (Math.random() < 0.8) {
+                  spawnParticles(footCenterX, wy, '#38bdf8', 2, 190);
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        // 2. プラットフォーム / スロープ判定
+        if (!landed && player.vy >= 0) {
+          for (const p of platforms) {
+            if (footCenterX >= p.x - 10 && footCenterX <= p.x + p.w + 10) {
+              const py = getPlatformY(p, footCenterX);
+              if (prevBottom <= py + 24 && player.y + player.h >= py - 2) {
+                player.y = py - player.h;
+                player.vy = 0;
+                landed = true;
+                player.jumpsLeft = 2;
+                player.isFlipping = false;
+                player.flipAngle = 0;
+                break;
+              }
+            }
+          }
+        }
+
+        player.grounded = landed;
+        player.onWire = onWireNow;
+        audio.setGrinding(onWireNow);
+
+        // 先行入力ジャンプ
+        if (landed && jumpBufferTimer > 0) {
+          triggerJump();
+        }
+
+        // スライドタイマー・長押し維持・頭上天井オート延長・滑らかなポーズ補間
+        if (player.isSliding) {
+          player.slideTimer -= dt;
+          if (Math.random() < 0.85) {
+            spawnParticles(player.x + 28, player.y + player.h - 2, '#38bdf8', 1, 160);
+            spawnParticles(player.x - 10, player.y + player.h - 2, '#e0f2fe', 1, 130);
+          }
+          if (player.slideTimer <= 0 && !slideHeld && !isUnderCeiling()) {
+            player.isSliding = false;
+          }
+        } else if (player.grounded && !player.onWire && (slideHeld || slideBufferTimer > 0)) {
+          activateSlide();
+        }
+        const targetBlend = player.isSliding ? 1 : 0;
+        player.slideBlend += (targetBlend - player.slideBlend) * Math.min(1, dt * 16);
+
+        // 走行サイクル & 二段ジャンプ前転
+        if (player.grounded && !player.isSliding && !player.onWire) {
+          player.runCycle += dt * (player.vx / 28);
+        }
+        if (player.isFlipping) {
+          player.flipAngle += dt * 13.5;
+          if (player.flipAngle >= Math.PI * 2) {
+            player.flipAngle = 0;
+            player.isFlipping = false;
+          }
+        }
+
+        // 物理リボン・スカーフ更新
+        const neckX = player.x + player.w * 0.5 + (player.isSliding ? -10 : 4);
+        const neckY = player.y + (player.isSliding ? 34 : 18);
+        player.scarfPoints[0] = { x: neckX, y: neckY };
+        for (let i = 1; i < player.scarfPoints.length; i++) {
+          const prev = player.scarfPoints[i - 1];
+          const cur = player.scarfPoints[i];
+          cur.x -= player.vx * dt * 0.85;
+          cur.y += Math.sin(worldTime * 15 + i * 0.9) * 38 * dt;
+          const dx = cur.x - prev.x;
+          const dy = cur.y - prev.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const targetDist = 8.5;
+          cur.x = prev.x + (dx / dist) * targetDist;
+          cur.y = prev.y + (dy / dist) * targetDist;
+        }
+
+        // 残像エフェクト記録
+        if (Math.random() < 0.45 && (player.isSliding || player.onWire || player.isFlipping)) {
+          player.afterimages.push({
+            x: player.x + player.w / 2,
+            y: player.y,
+            sliding: player.isSliding,
+            onWire: player.onWire,
+            flipAngle: player.flipAngle,
+            alpha: 0.42
+          });
+        }
+        for (let i = player.afterimages.length - 1; i >= 0; i--) {
+          player.afterimages[i].alpha -= dt * 1.9;
+          if (player.afterimages[i].alpha <= 0) player.afterimages.splice(i, 1);
+        }
+
+        // 当たり判定（スライディング中は高さが大幅に低くなる）
+        const hitW = player.w - 8;
+        const hitH = player.isSliding ? 28 : player.h - 10;
+        const hitX = player.x + 4;
+        const hitY = player.y + player.h - hitH;
+
+        for (const o of obstacles) {
+          if (o.kind === 'low') {
+            const ox = o.x;
+            const oy = worldBaseY + o.dy - o.h;
+            if (hitX < ox + o.w && hitX + hitW > ox && hitY < oy + o.h && hitY + hitH > oy) {
+              // 障害物の直上付近なら自動ヴォルト飛び越え演出！
+              if (player.y + player.h - oy < 18 && player.vy >= 0) {
+                player.vy = -520;
+                player.jumpsLeft = 1;
+                score += 180;
+                spawnParticles(ox + o.w / 2, oy, '#38bdf8', 10, 220);
+                audio.playJump(true);
+              } else {
+                endGame(false);
+                return;
+              }
+            }
+          } else if (o.kind === 'high') {
+            const ox = o.x;
+            const oy = worldBaseY + o.dy - o.clearance - o.h;
+            if (hitX < ox + o.w && hitX + hitW > ox && hitY < oy + o.h && hitY + hitH > oy) {
+              endGame(false);
+              return;
+            }
+          }
+        }
+
+        // オーブ収集
+        for (const orb of orbs) {
+          if (orb.collected) continue;
+          const oy = worldBaseY + orb.dy + Math.sin(worldTime * 4.5 + orb.phase) * 5;
+          const dist = Math.hypot(player.x + player.w / 2 - orb.x, player.y + player.h / 2 - oy);
+          if (dist < 38) {
+            orb.collected = true;
+            orbCount++;
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            comboTimer = 3.2;
+            score += 120 + combo * 20;
+            audio.playOrb(combo);
+            spawnParticles(orb.x, oy, '#fb7185', 8, 190);
+          }
+        }
+
+        // 落下ミス判定
+        if (player.y > worldBaseY + 340) {
+          endGame(false);
+          return;
+        }
+
+        // パーティクル更新
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // カメラ追従
+        cameraX = player.x - Math.min(260, viewW * 0.24);
+        const targetCamY = Math.max(-130, Math.min(110, (player.y - (worldBaseY - 110)) * 0.25));
+        cameraY += (targetCamY - cameraY) * Math.min(1, dt * 6);
+
+        // HUD更新
+        hudScore.textContent = Math.floor(score).toLocaleString();
+        hudOrbs.textContent = String(orbCount);
+        hudCombo.textContent = `x${Math.max(1, combo)}`;
+        const meters = Math.floor(Math.max(0, player.x) / 10);
+        const themePct = Math.floor(((Math.max(0, player.x) % THEME_INTERVAL) / THEME_INTERVAL) * 100);
+        progressBar.style.width = `${themePct}%`;
+        progressText.textContent = `${meters}m`;
+
+        const theme = getCurrentTheme();
+        hudZone.textContent = theme.name;
+      }
+
+      // =========================================================================
+      // 7. 描画（4層パララックス東京夜景・モノレール・洗練ランナー・濡れた反射）
+      // =========================================================================
+      function drawBackground() {
+        const theme = getCurrentTheme();
+        // 距離に応じて移り変わる夜空グラデーション
+        const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+        sky.addColorStop(0, theme.sky[0]);
+        sky.addColorStop(0.45, theme.sky[1]);
+        sky.addColorStop(0.8, theme.sky[2]);
+        sky.addColorStop(1, theme.sky[3]);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // 動くサーチライト
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const sx = (viewW * (0.2 + i * 0.34));
+          const angle = Math.sin(worldTime * 0.38 + i * 2.1) * 0.38;
+          ctx.translate(sx, viewH);
+          ctx.rotate(angle);
+          const lg = ctx.createLinearGradient(0, 0, 0, -viewH * 1.1);
+          lg.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+          lg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.moveTo(-18, 0);
+          ctx.lineTo(18, 0);
+          ctx.lineTo(110, -viewH * 1.1);
+          ctx.lineTo(-110, -viewH * 1.1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        ctx.restore();
+
+        // 遠景スカイライン（パララックス 0.12）
+        const farScroll = (cameraX * 0.12) % 3200;
+        ctx.fillStyle = theme.far;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const b of bgLayers.far) {
+            const x = b.x - farScroll + pass * 3200;
+            if (x > viewW + 40 || x + b.w < -40) continue;
+            const y = viewH - b.h;
+            ctx.fillRect(x, y, b.w, b.h);
+            if (b.hasSpire) {
+              ctx.fillRect(x + b.w * 0.5 - 1.5, y - b.spireH, 3, b.spireH);
+              const blink = Math.sin(worldTime * 3.5 + b.blinkOffset) > 0.2;
+              if (blink) {
+                ctx.fillStyle = '#f43f5e';
+                ctx.shadowColor = '#f43f5e';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(x + b.w * 0.5, y - b.spireH, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = theme.far;
+              }
+            }
+          }
+        }
+
+        // 高架モノレール（中景を滑走）
+        const railY = viewH - 210;
+        ctx.fillStyle = '#0c1228';
+        ctx.fillRect(0, railY, viewW, 10);
+        const trainX = ((worldTime * 220) % (viewW + 520)) - 340;
+        ctx.fillStyle = '#162040';
+        ctx.fillRect(trainX, railY - 22, 260, 20);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
+        for (let i = 0; i < 8; i++) {
+          ctx.fillRect(trainX + 14 + i * 30, railY - 17, 20, 8);
+        }
+        ctx.shadowBlur = 0;
+
+        // 中景ビル群 & 窓明かり & 縦ネオン看板（パララックス 0.32）
+        const midScroll = (cameraX * 0.32) % 3200;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const b of bgLayers.mid) {
+            const x = b.x - midScroll + pass * 3200;
+            if (x > viewW + 40 || x + b.w < -40) continue;
+            const y = viewH - b.h + 40;
+            ctx.fillStyle = theme.mid;
+            ctx.fillRect(x, y, b.w, b.h);
+            for (const w of b.lit) {
+              ctx.fillStyle = w.warm ? 'rgba(253, 224, 71, 0.25)' : 'rgba(125, 211, 252, 0.22)';
+              ctx.fillRect(x + 8 + w.c * 18, y + 12 + w.r * 22, 8, 11);
+            }
+          }
+          for (const s of bgLayers.signs) {
+            const sx = s.x - midScroll + pass * 3200;
+            if (sx > viewW + 20 || sx < -20) continue;
+            const sy = viewH - s.yOffset;
+            ctx.fillStyle = s.color;
+            ctx.globalAlpha = 0.65;
+            ctx.shadowColor = s.color;
+            ctx.shadowBlur = 14;
+            ctx.fillRect(sx, sy, 6, s.h);
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+
+      function drawStage() {
+        ctx.save();
+        const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * shakePower : 0;
+        const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * shakePower : 0;
+        ctx.translate(-cameraX + shakeX, -cameraY + shakeY);
+
+        // プラットフォーム & スロープ & ウェットリフレクション
+        for (const p of platforms) {
+          if (p.x + p.w < cameraX - 100 || p.x > cameraX + viewW + 100) continue;
+          const y1 = worldBaseY + p.dy;
+          const y2 = worldBaseY + (p.isSlope ? p.endDy : p.dy);
+
+          ctx.fillStyle = '#070b18';
+          ctx.beginPath();
+          ctx.moveTo(p.x, y1);
+          ctx.lineTo(p.x + p.w, y2);
+          ctx.lineTo(p.x + p.w, viewH + 400);
+          ctx.lineTo(p.x, viewH + 400);
+          ctx.closePath();
+          ctx.fill();
+
+          // 濡れたアスファルトのネオンエッジ
+          ctx.strokeStyle = p.style === 'helipad' ? '#f43f5e' : '#38bdf8';
+          ctx.lineWidth = 3.5;
+          ctx.shadowColor = p.style === 'helipad' ? '#f43f5e' : '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.moveTo(p.x, y1);
+          ctx.lineTo(p.x + p.w, y2);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // ヘリポートGOAL装飾
+          if (p.style === 'helipad') {
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+            ctx.fillRect(STAGE_LENGTH - 80, y1, 220, 12);
+            ctx.font = '900 32px Orbitron, sans-serif';
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillText('GOAL', STAGE_LENGTH - 15, y1 - 36);
+            ctx.fillText('H', STAGE_LENGTH + 18, y1 + 42);
+          }
+        }
+
+        // 電線（グラインド可能ワイヤー）
+        for (const wire of wires) {
+          if (wire.x2 < cameraX - 100 || wire.x1 > cameraX + viewW + 100) continue;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3.2;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          const steps = 20;
+          for (let i = 0; i <= steps; i++) {
+            const x = wire.x1 + ((wire.x2 - wire.x1) * i) / steps;
+            const y = getWireY(wire, x);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // 障害物（室外機・木箱・頭上ネオン看板）
+        for (const o of obstacles) {
+          if (o.x + o.w < cameraX - 80 || o.x > cameraX + viewW + 80) continue;
+          if (o.kind === 'low') {
+            const oy = worldBaseY + o.dy - o.h;
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(o.x, oy, o.w, o.h, 5);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            const oy = worldBaseY + o.dy - o.clearance - o.h;
+            ctx.fillStyle = '#120f2c';
+            ctx.strokeStyle = o.type === 'neon' ? '#f43f5e' : '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = o.type === 'neon' ? '#f43f5e' : '#38bdf8';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.roundRect(o.x, oy, o.w, o.h, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+        }
+
+        // 光のオーブ
+        for (const orb of orbs) {
+          if (orb.collected || orb.x < cameraX - 40 || orb.x > cameraX + viewW + 40) continue;
+          const oy = worldBaseY + orb.dy + Math.sin(worldTime * 4.5 + orb.phase) * 5;
+          ctx.fillStyle = '#fb7185';
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(orb.x, oy, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff1f2';
+          ctx.beginPath();
+          ctx.arc(orb.x, oy, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        // 残像エフェクト
+        for (const g of player.afterimages) {
+          ctx.globalAlpha = g.alpha;
+          drawTechwearRunner(g.x, g.y, g.sliding, g.onWire, g.flipAngle, '#38bdf8', true);
+        }
+        ctx.globalAlpha = 1;
+
+        // 物理リボン・スカーフ
+        if (player.scarfPoints.length > 1) {
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 6.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.moveTo(player.scarfPoints[0].x, player.scarfPoints[0].y);
+          for (let i = 1; i < player.scarfPoints.length; i++) {
+            ctx.lineTo(player.scarfPoints[i].x, player.scarfPoints[i].y);
+          }
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // プレイヤー本体
+        drawTechwearRunner(
+          player.x + player.w * 0.5,
+          player.y,
+          player.isSliding,
+          player.onWire,
+          player.flipAngle,
+          '#38bdf8',
+          false
+        );
+
+        // パーティクル
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // 7.5頭身・洗練サイバーパンク＆テックウェアランナー & アクション映画風スライディング描画
+      function drawTechwearRunner(cx, topY, sliding, onWire, flipAngle, accentColor, isGhost) {
+        const b = isGhost ? (sliding ? 1 : 0) : player.slideBlend;
+        ctx.save();
+
+        const feetY = topY + player.h;
+        ctx.translate(cx, feetY);
+
+        if (flipAngle !== 0) {
+          ctx.translate(0, -32);
+          ctx.rotate(flipAngle);
+          ctx.translate(0, 32);
+        }
+
+        const swing = onWire ? 0.25 : (player.grounded ? Math.sin(player.runCycle) : 0.78);
+        const bob = (!sliding && player.grounded && !onWire) ? Math.abs(Math.sin(player.runCycle)) * 3.5 : 0;
+
+        const dark = isGhost ? accentColor : '#060a16';
+        const jacket = isGhost ? accentColor : '#0f172a';
+        const jacketHi = isGhost ? accentColor : '#334155';
+        const pants = isGhost ? accentColor : '#090d16';
+        const rim = accentColor;
+        const glowWhite = '#f0f9ff';
+        const neonPink = '#f43f5e';
+
+        // === スライディング・ポーズ補間 (b: 0 -> 1) ===
+        if (b > 0.05) {
+          ctx.save();
+          const leanAngle = -0.58 * b;
+          const hipY = -28 * (1 - b) - 10 * b;
+          const hipX = -6 * b;
+
+          // 地面を走るネオンスピードライン
+          if (!isGhost) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(hipX + 34, -2);
+            ctx.lineTo(hipX - 42, -2);
+            ctx.stroke();
+          }
+
+          // 奥の脚（鋭く曲げ引き込む）
+          ctx.strokeStyle = pants;
+          ctx.lineWidth = 8.4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(hipX - 2, hipY);
+          ctx.lineTo(hipX + 12, hipY - 5);
+          ctx.lineTo(hipX + 2, hipY + 8);
+          ctx.stroke();
+
+          // 後ろの腕（地面にかすめてバランス）
+          ctx.strokeStyle = jacket;
+          ctx.lineWidth = 6.2;
+          ctx.beginPath();
+          ctx.moveTo(hipX - 10, hipY - 16);
+          ctx.lineTo(hipX - 24, hipY - 3);
+          ctx.lineTo(hipX - 30, -2);
+          ctx.stroke();
+
+          // 上半身（シャープなショート丈テックジャケット + なびく裾）
+          ctx.save();
+          ctx.translate(hipX, hipY);
+          ctx.rotate(leanAngle);
+          ctx.fillStyle = jacket;
+          ctx.strokeStyle = rim;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-7, 2);
+          ctx.lineTo(8, 2);
+          ctx.lineTo(11, -24);
+          ctx.lineTo(-9, -22);
+          ctx.lineTo(-14, -4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (!isGhost) {
+            // 立ち襟と胸のネオンアクセント
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-5, -19);
+            ctx.lineTo(8.5, -12);
+            ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-7.5, -1, 15.5, 4);
+            ctx.fillStyle = neonPink;
+            ctx.fillRect(-4, 0, 5, 2.2);
+          }
+
+          // 頭部 + サイバーバイザー + なびくシャープな髪
+          ctx.fillStyle = dark;
+          ctx.beginPath();
+          ctx.arc(2, -33, 8.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-3, -39);
+          ctx.lineTo(-18, -35);
+          ctx.lineTo(-10, -28);
+          ctx.closePath();
+          ctx.fill();
+          if (!isGhost) {
+            ctx.fillStyle = glowWhite;
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.moveTo(3, -35.5);
+            ctx.lineTo(13, -33.5);
+            ctx.lineTo(11, -31);
+            ctx.lineTo(3, -32);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+          ctx.restore();
+
+          // 手前の脚（黒テックパンツ＋シャープなエッジ）
+          ctx.strokeStyle = jacketHi;
+          ctx.lineWidth = 8.4;
+          ctx.beginPath();
+          ctx.moveTo(hipX + 2, hipY + 1);
+          ctx.lineTo(hipX + 21, hipY + 4);
+          ctx.lineTo(hipX + 36, -3);
+          ctx.stroke();
+
+          if (!isGhost) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(hipX + 5, hipY);
+            ctx.lineTo(hipX + 21, hipY + 3);
+            ctx.stroke();
+          }
+
+          // チャンキーな未来系ハイトップスニーカー（ネオン発光ソール）
+          ctx.fillStyle = dark;
+          ctx.beginPath();
+          ctx.roundRect(hipX + 31, -9, 14, 7.2, 2);
+          ctx.fill();
+          if (!isGhost) {
+            ctx.fillStyle = '#38bdf8';
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 14;
+            ctx.fillRect(hipX + 31, -2.5, 15, 2.8);
+            ctx.shadowBlur = 0;
+          }
+
+          // 手前の腕
+          ctx.strokeStyle = jacketHi;
+          ctx.lineWidth = 5.8;
+          ctx.beginPath();
+          ctx.moveTo(hipX - 6, hipY - 17);
+          ctx.lineTo(hipX + 9, hipY - 13);
+          ctx.lineTo(hipX + 19, hipY - 17);
+          ctx.stroke();
+
+          ctx.restore();
+          ctx.restore();
+          return;
+        }
+
+        // === 通常ランニング / 空中 / 電線グラインド ===
+        const lean = onWire ? 0.42 : (player.grounded ? 0.28 : 0.16);
+        ctx.translate(0, -bob);
+        ctx.rotate(lean);
+
+        const hipY = -32;
+
+        // 奥の脚
+        ctx.strokeStyle = pants;
+        ctx.lineWidth = 7.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2, hipY);
+        ctx.lineTo(-swing * 13, hipY + 14);
+        ctx.lineTo(-swing * 21, -2);
+        ctx.stroke();
+
+        // 奥の腕
+        ctx.strokeStyle = pants;
+        ctx.lineWidth = 5.2;
+        ctx.beginPath();
+        ctx.moveTo(-3, hipY - 19);
+        ctx.lineTo(swing * 12, hipY - 9);
+        ctx.lineTo(swing * 17 + 4, hipY - 13);
+        ctx.stroke();
+
+        // 風になびくロングジャケットの裾（シルエットを劇的にカッコよくする）
+        if (!isGhost) {
+          const flutter = Math.sin(worldTime * 18) * 3;
+          ctx.fillStyle = '#0c1324';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-7, hipY);
+          ctx.lineTo(-22 - flutter, hipY + 16);
+          ctx.lineTo(-11 - flutter * 0.5, hipY + 18);
+          ctx.lineTo(-2, hipY + 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 胴体（逆三角形のシャープなテックジャケット）
+        ctx.fillStyle = jacket;
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-6.5, hipY + 2);
+        ctx.lineTo(6.5, hipY + 2);
+        ctx.lineTo(10.5, hipY - 23);
+        ctx.lineTo(-9, hipY - 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // ジャケットのディテール・チェストベルト
+        if (!isGhost) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-4, hipY - 20);
+          ctx.lineTo(8, hipY - 11);
+          ctx.stroke();
+
+          ctx.fillStyle = '#0b1224';
+          ctx.fillRect(-7, hipY - 1, 14, 4.2);
+          ctx.fillStyle = neonPink;
+          ctx.fillRect(-4, hipY, 4.5, 2.2);
+        }
+
+        // 手前の脚（引き締まったダークテックパンツ）
+        const fKneeX = swing * 16 + 3;
+        const fKneeY = hipY + 13 - Math.max(0, swing) * 4;
+        const fFootX = swing * 15 - 2;
+        const fFootY = -2;
+        ctx.strokeStyle = jacketHi;
+        ctx.lineWidth = 7.8;
+        ctx.beginPath();
+        ctx.moveTo(1, hipY);
+        ctx.lineTo(fKneeX, fKneeY);
+        ctx.lineTo(fFootX, fFootY);
+        ctx.stroke();
+
+        // サイドの細いネオンライン
+        if (!isGhost) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(2, hipY + 1);
+          ctx.lineTo(fKneeX + 1, fKneeY);
+          ctx.stroke();
+        }
+
+        // ハイテクスニーカー & ネオンソール
+        ctx.fillStyle = dark;
+        ctx.beginPath();
+        ctx.roundRect(fFootX - 4, fFootY - 5.5, 14.5, 6.5, 2);
+        ctx.fill();
+        if (!isGhost) {
+          ctx.fillStyle = onWire ? '#38bdf8' : neonPink;
+          ctx.shadowColor = onWire ? '#38bdf8' : neonPink;
+          ctx.shadowBlur = 14;
+          ctx.fillRect(fFootX - 4, fFootY, 15, 2.5);
+          ctx.shadowBlur = 0;
+        }
+
+        // 手前の腕
+        ctx.strokeStyle = jacketHi;
+        ctx.lineWidth = 5.6;
+        ctx.beginPath();
+        ctx.moveTo(3, hipY - 19);
+        ctx.lineTo(-swing * 12, hipY - 8);
+        ctx.lineTo(-swing * 6 + 7, hipY - 10);
+        ctx.stroke();
+
+        // 頭部 & なびくシャープな髪/フード & 発光バイザーの光の尾
+        ctx.fillStyle = dark;
+        ctx.beginPath();
+        ctx.arc(2, hipY - 30.5, 8.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-3, hipY - 36);
+        ctx.lineTo(-19, hipY - 32.5);
+        ctx.lineTo(-10, hipY - 26);
+        ctx.closePath();
+        ctx.fill();
+
+        if (!isGhost) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(3, hipY - 31.5);
+          ctx.lineTo(-22, hipY - 33);
+          ctx.stroke();
+
+          ctx.fillStyle = glowWhite;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(3, hipY - 32.8);
+          ctx.lineTo(13, hipY - 31.2);
+          ctx.lineTo(11, hipY - 28.5);
+          ctx.lineTo(3, hipY - 29.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.restore();
+      }
+
+      function drawRain() {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.36)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (const r of rainDrops) {
+          ctx.moveTo(r.x, r.y);
+          ctx.lineTo(r.x - r.len * 0.24, r.y + r.len);
+        }
+        ctx.stroke();
+      }
+
+      // =========================================================================
+      // 8. メインループ & UIイベント
+      // =========================================================================
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        drawBackground();
+        drawStage();
+        drawRain();
+        requestAnimationFrame(loop);
+      }
+
+      startBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+
+      bgmToggleBtn.addEventListener('click', () => {
+        audio.init();
+        const next = !audio.enabled;
+        audio.setEnabled(next);
+        iconSoundOn.classList.toggle('hidden', !next);
+        iconSoundOff.classList.toggle('hidden', next);
+      });
+
+      volumeSlider.addEventListener('input', (e) => {
+        audio.init();
+        audio.setVolume(Number(e.target.value) / 100);
+      });
+
+      window.onload = () => {
+        resizeCanvas();
+        resetPlayer();
+        initEndlessStage();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
