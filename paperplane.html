@@ -893,8 +893,8 @@
     // スタート直後のサポート
     thermals.push({
       x: 340,
-      width: 120,
-      strength: 290,
+      width: 115,
+      strength: 280,
       phase: 0
     });
     rings.push({
@@ -915,13 +915,13 @@
 
   function spawnSegment() {
     const segDist = nextSpawnX / 20;
-    const difficulty = Math.min(1, segDist / 950);
+    const difficulty = Math.min(1, segDist / 800);
     const gap = 360 + mapRand() * 190;
     const baseX = nextSpawnX;
     nextSpawnX += gap;
 
     // Shards arc
-    if (mapRand() < 0.84) {
+    if (mapRand() < 0.8) {
       const arcY = 90 + mapRand() * (groundY - 210);
       const count = 3 + Math.floor(mapRand() * 3);
       for (let i = 0; i < count; i++) {
@@ -934,8 +934,8 @@
       }
     }
 
-    // Wind boost ring
-    if (mapRand() < 0.68) {
+    // Wind boost ring (出現率をほどよい60%に調整)
+    if (mapRand() < 0.60) {
       rings.push({
         x: baseX + 110 + mapRand() * 140,
         y: 100 + mapRand() * (groundY - 210),
@@ -945,34 +945,34 @@
     }
 
     // Thermal updraft
-    if (mapRand() < lerp(0.56, 0.38, difficulty)) {
+    if (mapRand() < lerp(0.48, 0.32, difficulty)) {
       thermals.push({
         x: baseX + 60 + mapRand() * 200,
-        width: 96 + mapRand() * 52,
-        strength: 250 + mapRand() * 90,
+        width: 90 + mapRand() * 50,
+        strength: 245 + mapRand() * 85,
         phase: mapRand() * Math.PI * 2
       });
     }
 
     // Headwind zone
-    if (segDist > 90 && mapRand() < lerp(0.12, 0.28, difficulty)) {
+    if (segDist > 75 && mapRand() < lerp(0.15, 0.36, difficulty)) {
       headwinds.push({
         x: baseX + 160 + mapRand() * 180,
         y: 80 + mapRand() * (groundY - 220),
-        w: 95 + mapRand() * 55,
-        h: 75 + mapRand() * 45,
+        w: 102 + mapRand() * 62,
+        h: 82 + mapRand() * 48,
         phase: mapRand() * Math.PI * 2
       });
     }
 
     // Crows
-    if (segDist > 75 && mapRand() < lerp(0.22, 0.52, difficulty)) {
-      const crowCount = mapRand() < difficulty * 0.35 ? 2 : 1;
+    if (segDist > 55 && mapRand() < lerp(0.26, 0.62, difficulty)) {
+      const crowCount = mapRand() < difficulty * 0.42 ? 2 : 1;
       for (let i = 0; i < crowCount; i++) {
         crows.push({
-          x: baseX + 220 + mapRand() * 220 + i * 80,
-          y: 80 + mapRand() * (groundY - 160),
-          speed: 55 + mapRand() * 40 + difficulty * 30,
+          x: baseX + 220 + mapRand() * 220 + i * 75,
+          y: 78 + mapRand() * (groundY - 155),
+          speed: 65 + mapRand() * 48 + difficulty * 38,
           wing: mapRand() * Math.PI * 2,
           bob: mapRand() * Math.PI * 2,
           hit: false
@@ -1095,7 +1095,7 @@
     const liftLv = save.upgrades.lift;
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
-    const maxSpeed = 700 + launchLv * 26;
+    const maxSpeed = 690 + launchLv * 25;
     const isBoosting = boostTimer > 0;
 
     if (comboTimer > 0) {
@@ -1106,7 +1106,6 @@
       }
     }
 
-    // Speed lines update when boosting or flying very fast
     if (isBoosting || plane.vx > 580) {
       speedLines.forEach((sl) => {
         sl.x -= sl.speed * dt;
@@ -1117,24 +1116,23 @@
       });
     }
 
-    // Flight Physics
-    const gravity = Math.max(95, 175 - liftLv * 15);
-    const targetAngle = isHolding ? -0.48 : 0.25;
-    const turnRate = isHolding ? 5.2 : 3.2;
+    // Flight Physics (中間のほどよい緊張感に調整)
+    const gravity = Math.max(110, 196 - liftLv * 15);
+    const targetAngle = isHolding ? -0.49 : 0.27;
+    const turnRate = isHolding ? 5.1 : 3.3;
     plane.angle += (targetAngle - plane.angle) * Math.min(1, turnRate * dt);
 
-    const speedChange = Math.sin(plane.angle) * 240;
+    const speedChange = Math.sin(plane.angle) * 265;
     plane.vx += speedChange * dt;
 
-    // ブースト中は空気抵抗が大幅に減り、高速をキープしやすい
-    const baseDrag = Math.max(0.02, (isHolding ? 0.10 : 0.045) - liftLv * 0.006);
-    const drag = isBoosting ? baseDrag * 0.28 : baseDrag;
+    const baseDrag = Math.max(0.025, (isHolding ? 0.13 : 0.05) - liftLv * 0.007);
+    const drag = isBoosting ? baseDrag * 0.34 : baseDrag;
     plane.vx -= plane.vx * drag * dt;
-    plane.vx = Math.max(isBoosting ? 520 : 175, Math.min(maxSpeed + 120, plane.vx));
+    plane.vx = Math.max(isBoosting ? 500 : 155, Math.min(maxSpeed + 115, plane.vx));
 
-    const speedFactor = Math.max(0.55, Math.min(1.22, (plane.vx - 80) / 210));
-    const glideLift = Math.sin(plane.angle) * plane.vx * 1.08 * speedFactor;
-    plane.vy = lerp(plane.vy, glideLift + gravity * 0.30, Math.min(1, dt * 5.2));
+    const speedFactor = Math.max(0.42, Math.min(1.2, (plane.vx - 85) / 215));
+    const glideLift = Math.sin(plane.angle) * plane.vx * 1.06 * speedFactor;
+    plane.vy = lerp(plane.vy, glideLift + gravity * 0.33, Math.min(1, dt * 5.2));
 
     // Thermal updrafts
     let inThermal = false;
@@ -1142,12 +1140,12 @@
       const dx = Math.abs(plane.x - th.x);
       if (dx < th.width * 0.55) {
         plane.vy -= th.strength * dt * 2.1;
-        plane.vx = Math.min(maxSpeed + 60, plane.vx + 58 * dt);
+        plane.vx = Math.min(maxSpeed + 50, plane.vx + 52 * dt);
         inThermal = true;
       }
     });
 
-    // Headwind zones (ブースト中は向かい風を無効化)
+    // Headwind zones
     if (!isBoosting) {
       headwinds.forEach((hw) => {
         if (
@@ -1156,8 +1154,8 @@
           plane.y > hw.y - hw.h * 0.5 &&
           plane.y < hw.y + hw.h * 0.5
         ) {
-          plane.vx = Math.max(175, plane.vx - 95 * dt);
-          plane.vy += 55 * dt;
+          plane.vx = Math.max(155, plane.vx - 145 * dt);
+          plane.vy += 82 * dt;
         }
       });
     }
@@ -1181,7 +1179,7 @@
     }
 
     // Collect Shards
-    const magnetRange = (isBoosting ? 96 : 64) + magnetLv * 28;
+    const magnetRange = (isBoosting ? 92 : 60) + magnetLv * 28;
     shards.forEach((s) => {
       if (s.collected) return;
       s.bob += dt * 4;
@@ -1190,7 +1188,7 @@
       const dist = Math.hypot(dx, dy);
 
       if (dist < magnetRange && dist > 1) {
-        const pull = (1 - dist / magnetRange) * 480;
+        const pull = (1 - dist / magnetRange) * 460;
         s.x += (dx / dist) * pull * dt;
         s.y += (dy / dist) * pull * dt;
       }
@@ -1203,28 +1201,28 @@
       }
     });
 
-    // Wind Boost Rings (強化版：衝撃波＆無敵ブースト)
+    // Wind Boost Rings
     rings.forEach((r) => {
       r.pulse += dt * 3;
       if (r.used) return;
       const dx = plane.x - r.x;
       const dy = plane.y - r.y;
-      if (Math.abs(dx) < 36 && Math.abs(dy) < 62) {
+      if (Math.abs(dx) < 34 && Math.abs(dy) < 58) {
         r.used = true;
         ringCombo += 1;
-        comboTimer = 8.0;
+        comboTimer = 7.0;
 
-        // ブースト時間（連続コンボ＆強化でさらに延長）
-        const boostDuration = 1.45 + Math.min(ringCombo - 1, 4) * 0.2 + launchLv * 0.14;
+        // 無敵ブースト時間を少し引き締めてメリハリをアップ
+        const boostDuration = 1.10 + Math.min(ringCombo - 1, 4) * 0.16 + launchLv * 0.12;
         boostTimer = Math.max(boostTimer, boostDuration);
         boostBar.classList.add('boosting');
 
         const bonusShards = Math.min(ringCombo + 1, 6);
         runShards += bonusShards;
 
-        plane.vx = Math.min(maxSpeed + 120, plane.vx + 260 + launchLv * 32);
-        plane.vy -= 105;
-        shakeTime = 0.22;
+        plane.vx = Math.min(maxSpeed + 115, plane.vx + 245 + launchLv * 30);
+        plane.vy -= 98;
+        shakeTime = 0.2;
         playBoostSound(ringCombo);
         spawnParticles(r.x, r.y, '#fff8e7', 22, 210);
         spawnParticles(r.x, r.y, '#e07a5f', 10, 180);
@@ -1236,35 +1234,34 @@
       }
     });
 
-    // Crows (ブースト中は弾き飛ばせる！)
+    // Crows
     crows.forEach((c) => {
       c.x -= c.speed * dt;
-      c.wing += dt * 8.5;
-      c.bob += dt * 2.8;
-      const cy = c.y + Math.sin(c.bob) * 16;
+      c.wing += dt * 9.0;
+      c.bob += dt * 3.0;
+      const cy = c.y + Math.sin(c.bob) * 17;
 
       if (!c.hit) {
         const dx = plane.x - c.x;
         const dy = plane.y - cy;
-        if (Math.hypot(dx, dy) < 28) {
+        if (Math.hypot(dx, dy) < 27) {
           c.hit = true;
           if (isBoosting) {
-            // 無敵で弾き飛ばす
             runShards += 2;
             playKnockSound();
             spawnParticles(c.x, cy, '#f2c96b', 12, 160);
             addFloatText(c.x, cy - 20, '吹き飛ばした！ +2', '#d4a336');
           } else if (hitCooldown <= 0) {
-            hitCooldown = 0.7;
-            plane.vx = Math.max(175, plane.vx - 85);
-            plane.vy += 80;
+            hitCooldown = 0.65;
+            plane.vx = Math.max(155, plane.vx - 118);
+            plane.vy += 115;
             ringCombo = 0;
             comboTimer = 0;
             comboPill.classList.remove('active');
-            shakeTime = 0.2;
+            shakeTime = 0.24;
             playHitSound();
-            spawnParticles(c.x, cy, '#3a4248', 10, 110);
-            addFloatText(plane.x, plane.y - 26, '少し減速', '#3a4248');
+            spawnParticles(c.x, cy, '#3a4248', 12, 125);
+            addFloatText(plane.x, plane.y - 26, '減速！', '#3a4248');
           }
         }
       }
@@ -1300,7 +1297,7 @@
 
     hudDist.textContent = `${Math.floor(distance)} m`;
     hudShards.textContent = runShards;
-    boostBar.style.width = `${Math.round(Math.min(1, Math.max(0, (plane.vx - 175) / (maxSpeed - 175))) * 100)}%`;
+    boostBar.style.width = `${Math.round(Math.min(1, Math.max(0, (plane.vx - 155) / (maxSpeed - 155))) * 100)}%`;
 
     if (plane.y >= groundY - 12) {
       plane.y = groundY - 12;
@@ -1384,7 +1381,6 @@
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // ブースト中は温かみのある風のオーラ
     if (boostTimer > 0) {
       ctx.strokeStyle = 'rgba(255, 248, 220, 0.85)';
       ctx.lineWidth = 3;
@@ -1475,7 +1471,6 @@
       drawCloud(cx, c.y, c.scale, c.alpha);
     });
 
-    // Speed lines during boost / high speed
     if (mode === 'playing' && (boostTimer > 0 || plane.vx > 580)) {
       ctx.strokeStyle = boostTimer > 0 ? 'rgba(255, 250, 235, 0.5)' : 'rgba(255, 255, 255, 0.28)';
       ctx.lineWidth = 2;
@@ -1553,7 +1548,6 @@
       ctx.restore();
     });
 
-    // Ring shockwaves
     shockwaves.forEach((sw) => {
       const sx = sw.x - cameraX;
       const alpha = Math.max(0, sw.life / sw.maxLife);
@@ -1624,7 +1618,7 @@
     crows.forEach((c) => {
       const sx = c.x - cameraX;
       if (sx < -50 || sx > width + 50) return;
-      const sy = c.y + Math.sin(c.bob) * 16;
+      const sy = c.y + Math.sin(c.bob) * 17;
       drawCrow(sx, sy, c.wing, c.hit ? 0.35 : 1);
     });
 
