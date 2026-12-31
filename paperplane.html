@@ -86,9 +86,9 @@
   }
 
   .combo-pill {
-    background: rgba(224, 122, 95, 0.9);
+    background: rgba(224, 122, 95, 0.92);
     color: #fff;
-    border-color: rgba(255, 255, 255, 0.6);
+    border-color: rgba(255, 255, 255, 0.65);
     opacity: 0;
     transform: scale(0.9);
     transition: opacity 0.2s ease, transform 0.2s ease;
@@ -113,6 +113,10 @@
     background: linear-gradient(90deg, #5ea3c4, #e07a5f);
     border-radius: 99px;
     transition: width 0.08s linear;
+  }
+
+  .boost-bar.boosting {
+    background: linear-gradient(90deg, #f2c96b, #e07a5f);
   }
 
   .icon-btn {
@@ -381,7 +385,7 @@
     <h1>風乗りの紙飛行機</h1>
     <p class="subtitle">
       追い風マックスからスタート！<br>
-      固定マップを覚えて、最高記録を目指そう。
+      リングを連続でくぐって、一気に駆け抜けよう。
     </p>
     <div class="actions-row" style="margin-bottom: 12px;">
       <button class="btn-primary" id="startBtn">空へ飛ばす</button>
@@ -393,6 +397,7 @@
       <strong>操作方法</strong><br>
       ・長押し（マウス / タッチ / スペース / ↑ / W）：上昇<br>
       ・離す：ゆるやかに降下して加速<br>
+      ・追い風リング：通過で超加速＆無敵ブースト（カラスを弾き飛ばせます）<br>
       ・一時停止：右上の ⏸ ボタン または <strong>P / Esc</strong> キー
     </div>
   </div>
@@ -486,7 +491,7 @@
   const retryBtn = document.getElementById('retryBtn');
   const toTitleBtn = document.getElementById('toTitleBtn');
 
-  // Seeded PRNG for FIXED MAP (毎回同じマップを生成)
+  // Seeded PRNG for FIXED MAP
   const MAP_SEED = 20261231;
   let rngState = MAP_SEED;
   function resetMapRng() {
@@ -579,8 +584,13 @@
   }
 
   function playBoostSound(combo = 1) {
-    const base = 260 + Math.min(combo, 6) * 35;
-    playTone(base, base * 1.9, 0.28, 'sine', 0.08);
+    const base = 280 + Math.min(combo, 6) * 40;
+    playTone(base, base * 2.1, 0.32, 'sine', 0.09);
+    playTone(base * 1.5, base * 2.5, 0.22, 'triangle', 0.05);
+  }
+
+  function playKnockSound() {
+    playTone(420, 680, 0.16, 'triangle', 0.07);
   }
 
   function playHitSound() {
@@ -637,8 +647,11 @@
   let shakeTime = 0;
   let ringCombo = 0;
   let comboTimer = 0;
+  let boostTimer = 0;
   let hitCooldown = 0;
   let floatTexts = [];
+  let shockwaves = [];
+  let speedLines = [];
 
   const plane = {
     x: 0,
@@ -672,7 +685,7 @@
     {
       key: 'launch',
       name: '折りの鋭さ',
-      desc: '追い風リングの加速と最高速アップ',
+      desc: 'リングブーストの加速と持続時間アップ',
       max: 5,
       cost: (lv) => 15 + lv * 18
     },
@@ -817,6 +830,15 @@
         scale: 0.6 + Math.random() * 0.5
       });
     }
+    speedLines = [];
+    for (let i = 0; i < 14; i++) {
+      speedLines.push({
+        x: Math.random() * width,
+        y: Math.random() * groundY,
+        len: 40 + Math.random() * 70,
+        speed: 900 + Math.random() * 600
+      });
+    }
   }
   initDecor();
 
@@ -846,9 +868,12 @@
     shakeTime = 0;
     ringCombo = 0;
     comboTimer = 0;
+    boostTimer = 0;
     hitCooldown = 0;
     floatTexts = [];
+    shockwaves = [];
     comboPill.classList.remove('active');
+    boostBar.classList.remove('boosting');
 
     const launchBonus = save.upgrades.launch * 22;
     plane.x = 0;
@@ -885,7 +910,7 @@
   }
 
   function addFloatText(x, y, text, color) {
-    floatTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+    floatTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
   }
 
   function spawnSegment() {
@@ -909,7 +934,7 @@
       }
     }
 
-    // Wind boost ring (出現率アップ)
+    // Wind boost ring
     if (mapRand() < 0.68) {
       rings.push({
         x: baseX + 110 + mapRand() * 140,
@@ -919,7 +944,7 @@
       });
     }
 
-    // Thermal updraft (出現率アップ)
+    // Thermal updraft
     if (mapRand() < lerp(0.56, 0.38, difficulty)) {
       thermals.push({
         x: baseX + 60 + mapRand() * 200,
@@ -929,7 +954,7 @@
       });
     }
 
-    // Headwind zone (やさしめの出現率)
+    // Headwind zone
     if (segDist > 90 && mapRand() < lerp(0.12, 0.28, difficulty)) {
       headwinds.push({
         x: baseX + 160 + mapRand() * 180,
@@ -940,7 +965,7 @@
       });
     }
 
-    // Crows (遅めに登場・速度もやさしめ)
+    // Crows
     if (segDist > 75 && mapRand() < lerp(0.22, 0.52, difficulty)) {
       const crowCount = mapRand() < difficulty * 0.35 ? 2 : 1;
       for (let i = 0; i < crowCount; i++) {
@@ -1048,6 +1073,10 @@
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (hitCooldown > 0) hitCooldown = Math.max(0, hitCooldown - dt);
+    if (boostTimer > 0) {
+      boostTimer = Math.max(0, boostTimer - dt);
+      if (boostTimer <= 0) boostBar.classList.remove('boosting');
+    }
 
     bgBirds.forEach((b) => {
       b.x -= b.speed * dt * (mode === 'playing' ? 1.5 : 0.7);
@@ -1066,7 +1095,8 @@
     const liftLv = save.upgrades.lift;
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
-    const maxSpeed = 680 + launchLv * 24;
+    const maxSpeed = 700 + launchLv * 26;
+    const isBoosting = boostTimer > 0;
 
     if (comboTimer > 0) {
       comboTimer -= dt;
@@ -1076,7 +1106,18 @@
       }
     }
 
-    // Flight Physics (やさしめに調整)
+    // Speed lines update when boosting or flying very fast
+    if (isBoosting || plane.vx > 580) {
+      speedLines.forEach((sl) => {
+        sl.x -= sl.speed * dt;
+        if (sl.x + sl.len < 0) {
+          sl.x = width + Math.random() * 180;
+          sl.y = Math.random() * groundY;
+        }
+      });
+    }
+
+    // Flight Physics
     const gravity = Math.max(95, 175 - liftLv * 15);
     const targetAngle = isHolding ? -0.48 : 0.25;
     const turnRate = isHolding ? 5.2 : 3.2;
@@ -1085,11 +1126,13 @@
     const speedChange = Math.sin(plane.angle) * 240;
     plane.vx += speedChange * dt;
 
-    const drag = Math.max(0.02, (isHolding ? 0.10 : 0.045) - liftLv * 0.006);
+    // ブースト中は空気抵抗が大幅に減り、高速をキープしやすい
+    const baseDrag = Math.max(0.02, (isHolding ? 0.10 : 0.045) - liftLv * 0.006);
+    const drag = isBoosting ? baseDrag * 0.28 : baseDrag;
     plane.vx -= plane.vx * drag * dt;
-    plane.vx = Math.max(175, Math.min(maxSpeed + 85, plane.vx));
+    plane.vx = Math.max(isBoosting ? 520 : 175, Math.min(maxSpeed + 120, plane.vx));
 
-    const speedFactor = Math.max(0.55, Math.min(1.18, (plane.vx - 80) / 210));
+    const speedFactor = Math.max(0.55, Math.min(1.22, (plane.vx - 80) / 210));
     const glideLift = Math.sin(plane.angle) * plane.vx * 1.08 * speedFactor;
     plane.vy = lerp(plane.vy, glideLift + gravity * 0.30, Math.min(1, dt * 5.2));
 
@@ -1099,23 +1142,25 @@
       const dx = Math.abs(plane.x - th.x);
       if (dx < th.width * 0.55) {
         plane.vy -= th.strength * dt * 2.1;
-        plane.vx = Math.min(maxSpeed + 40, plane.vx + 58 * dt);
+        plane.vx = Math.min(maxSpeed + 60, plane.vx + 58 * dt);
         inThermal = true;
       }
     });
 
-    // Headwind zones (減速をやさしめに調整)
-    headwinds.forEach((hw) => {
-      if (
-        plane.x > hw.x - hw.w * 0.5 &&
-        plane.x < hw.x + hw.w * 0.5 &&
-        plane.y > hw.y - hw.h * 0.5 &&
-        plane.y < hw.y + hw.h * 0.5
-      ) {
-        plane.vx = Math.max(175, plane.vx - 95 * dt);
-        plane.vy += 55 * dt;
-      }
-    });
+    // Headwind zones (ブースト中は向かい風を無効化)
+    if (!isBoosting) {
+      headwinds.forEach((hw) => {
+        if (
+          plane.x > hw.x - hw.w * 0.5 &&
+          plane.x < hw.x + hw.w * 0.5 &&
+          plane.y > hw.y - hw.h * 0.5 &&
+          plane.y < hw.y + hw.h * 0.5
+        ) {
+          plane.vx = Math.max(175, plane.vx - 95 * dt);
+          plane.vy += 55 * dt;
+        }
+      });
+    }
 
     plane.x += plane.vx * dt;
     plane.y += plane.vy * dt;
@@ -1128,15 +1173,15 @@
     distance = Math.max(distance, plane.x / 20);
     cameraX = plane.x - Math.min(200, width * 0.24);
 
-    plane.trail.push({ x: plane.x, y: plane.y, inThermal });
-    if (plane.trail.length > 26) plane.trail.shift();
+    plane.trail.push({ x: plane.x, y: plane.y, inThermal, isBoosting });
+    if (plane.trail.length > 30) plane.trail.shift();
 
     while (nextSpawnX < plane.x + width + 450) {
       spawnSegment();
     }
 
     // Collect Shards
-    const magnetRange = 64 + magnetLv * 28;
+    const magnetRange = (isBoosting ? 96 : 64) + magnetLv * 28;
     shards.forEach((s) => {
       if (s.collected) return;
       s.bob += dt * 4;
@@ -1145,12 +1190,12 @@
       const dist = Math.hypot(dx, dy);
 
       if (dist < magnetRange && dist > 1) {
-        const pull = (1 - dist / magnetRange) * 440;
+        const pull = (1 - dist / magnetRange) * 480;
         s.x += (dx / dist) * pull * dt;
         s.y += (dy / dist) * pull * dt;
       }
 
-      if (dist < 28) {
+      if (dist < 30) {
         s.collected = true;
         runShards += 1;
         playShardSound();
@@ -1158,59 +1203,82 @@
       }
     });
 
-    // Wind Boost Rings
+    // Wind Boost Rings (強化版：衝撃波＆無敵ブースト)
     rings.forEach((r) => {
       r.pulse += dt * 3;
       if (r.used) return;
       const dx = plane.x - r.x;
       const dy = plane.y - r.y;
-      if (Math.abs(dx) < 34 && Math.abs(dy) < 60) {
+      if (Math.abs(dx) < 36 && Math.abs(dy) < 62) {
         r.used = true;
         ringCombo += 1;
-        comboTimer = 7.5;
-        const bonusShards = Math.min(ringCombo, 5);
+        comboTimer = 8.0;
+
+        // ブースト時間（連続コンボ＆強化でさらに延長）
+        const boostDuration = 1.45 + Math.min(ringCombo - 1, 4) * 0.2 + launchLv * 0.14;
+        boostTimer = Math.max(boostTimer, boostDuration);
+        boostBar.classList.add('boosting');
+
+        const bonusShards = Math.min(ringCombo + 1, 6);
         runShards += bonusShards;
 
-        plane.vx = Math.min(maxSpeed + 85, plane.vx + 210 + launchLv * 28);
-        plane.vy -= 90;
-        shakeTime = 0.16;
+        plane.vx = Math.min(maxSpeed + 120, plane.vx + 260 + launchLv * 32);
+        plane.vy -= 105;
+        shakeTime = 0.22;
         playBoostSound(ringCombo);
-        spawnParticles(r.x, r.y, '#ffffff', 18, 175);
-        addFloatText(r.x, r.y - 30, `加速！ x${ringCombo} (+${bonusShards})`, '#e07a5f');
+        spawnParticles(r.x, r.y, '#fff8e7', 22, 210);
+        spawnParticles(r.x, r.y, '#e07a5f', 10, 180);
+        shockwaves.push({ x: r.x, y: r.y, rx: 14, ry: 42, life: 0.45, maxLife: 0.45 });
+        addFloatText(r.x, r.y - 34, `超ブースト！ x${ringCombo} (+${bonusShards})`, '#d96243');
 
-        comboText.textContent = `リング x${ringCombo}`;
+        comboText.textContent = `ブースト x${ringCombo}`;
         comboPill.classList.add('active');
       }
     });
 
-    // Crows (衝突のダメージをやさしめに調整)
+    // Crows (ブースト中は弾き飛ばせる！)
     crows.forEach((c) => {
       c.x -= c.speed * dt;
       c.wing += dt * 8.5;
       c.bob += dt * 2.8;
       const cy = c.y + Math.sin(c.bob) * 16;
 
-      if (!c.hit && hitCooldown <= 0) {
+      if (!c.hit) {
         const dx = plane.x - c.x;
         const dy = plane.y - cy;
-        if (Math.hypot(dx, dy) < 25) {
+        if (Math.hypot(dx, dy) < 28) {
           c.hit = true;
-          hitCooldown = 0.7;
-          plane.vx = Math.max(175, plane.vx - 85);
-          plane.vy += 80;
-          ringCombo = 0;
-          comboTimer = 0;
-          comboPill.classList.remove('active');
-          shakeTime = 0.2;
-          playHitSound();
-          spawnParticles(c.x, cy, '#3a4248', 10, 110);
-          addFloatText(plane.x, plane.y - 26, '少し減速', '#3a4248');
+          if (isBoosting) {
+            // 無敵で弾き飛ばす
+            runShards += 2;
+            playKnockSound();
+            spawnParticles(c.x, cy, '#f2c96b', 12, 160);
+            addFloatText(c.x, cy - 20, '吹き飛ばした！ +2', '#d4a336');
+          } else if (hitCooldown <= 0) {
+            hitCooldown = 0.7;
+            plane.vx = Math.max(175, plane.vx - 85);
+            plane.vy += 80;
+            ringCombo = 0;
+            comboTimer = 0;
+            comboPill.classList.remove('active');
+            shakeTime = 0.2;
+            playHitSound();
+            spawnParticles(c.x, cy, '#3a4248', 10, 110);
+            addFloatText(plane.x, plane.y - 26, '少し減速', '#3a4248');
+          }
         }
       }
     });
 
+    shockwaves.forEach((sw) => {
+      sw.rx += 180 * dt;
+      sw.ry += 280 * dt;
+      sw.life -= dt;
+    });
+    shockwaves = shockwaves.filter((sw) => sw.life > 0);
+
     floatTexts.forEach((f) => {
-      f.y -= 42 * dt;
+      f.y -= 44 * dt;
       f.life -= dt;
     });
     floatTexts = floatTexts.filter((f) => f.life > 0);
@@ -1316,6 +1384,18 @@
     ctx.translate(x, y);
     ctx.rotate(angle);
 
+    // ブースト中は温かみのある風のオーラ
+    if (boostTimer > 0) {
+      ctx.strokeStyle = 'rgba(255, 248, 220, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-22, -16);
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-22, 16);
+      ctx.stroke();
+    }
+
     if (hitCooldown > 0 && Math.floor(worldTime * 18) % 2 === 0) {
       ctx.globalAlpha = 0.5;
     }
@@ -1352,8 +1432,8 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = '#e07a5f';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = boostTimer > 0 ? '#f2c96b' : '#e07a5f';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(14, -2);
     ctx.lineTo(-14, -7);
@@ -1394,6 +1474,18 @@
       if (cx < -200) cx += width + 420;
       drawCloud(cx, c.y, c.scale, c.alpha);
     });
+
+    // Speed lines during boost / high speed
+    if (mode === 'playing' && (boostTimer > 0 || plane.vx > 580)) {
+      ctx.strokeStyle = boostTimer > 0 ? 'rgba(255, 250, 235, 0.5)' : 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 2;
+      speedLines.forEach((sl) => {
+        ctx.beginPath();
+        ctx.moveTo(sl.x, sl.y);
+        ctx.lineTo(sl.x + sl.len, sl.y);
+        ctx.stroke();
+      });
+    }
 
     ctx.strokeStyle = 'rgba(44, 62, 80, 0.32)';
     ctx.lineWidth = 1.6;
@@ -1461,22 +1553,35 @@
       ctx.restore();
     });
 
+    // Ring shockwaves
+    shockwaves.forEach((sw) => {
+      const sx = sw.x - cameraX;
+      const alpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 250, 235, ${alpha * 0.9})`;
+      ctx.lineWidth = 4 * alpha;
+      ctx.beginPath();
+      ctx.ellipse(sx, sw.y, sw.rx, sw.ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
     rings.forEach((r) => {
       const sx = r.x - cameraX;
       if (sx < -80 || sx > width + 80) return;
 
       ctx.save();
       ctx.translate(sx, r.y);
-      const scale = r.used ? 1.15 : 1 + Math.sin(r.pulse) * 0.04;
+      const scale = r.used ? 1.15 : 1 + Math.sin(r.pulse) * 0.05;
       ctx.scale(scale, scale);
 
-      ctx.strokeStyle = r.used ? 'rgba(255, 255, 255, 0.35)' : 'rgba(224, 122, 95, 0.9)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = r.used ? 'rgba(255, 255, 255, 0.35)' : 'rgba(224, 122, 95, 0.92)';
+      ctx.lineWidth = 6.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, 14, 42, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = r.used ? 'rgba(255,255,255,0.2)' : 'rgba(255, 250, 240, 0.9)';
+      ctx.strokeStyle = r.used ? 'rgba(255,255,255,0.2)' : 'rgba(255, 250, 240, 0.95)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(0, 0, 14, 42, 0, 0, Math.PI * 2);
@@ -1528,11 +1633,17 @@
       for (let i = 1; i < plane.trail.length; i++) {
         const p0 = plane.trail[i - 1];
         const p1 = plane.trail[i];
-        const alpha = (i / plane.trail.length) * 0.55;
-        ctx.strokeStyle = p1.inThermal
-          ? `rgba(255, 250, 230, ${alpha * 1.2})`
-          : `rgba(255, 255, 255, ${alpha})`;
-        ctx.lineWidth = (i / plane.trail.length) * 5;
+        const alpha = (i / plane.trail.length) * (p1.isBoosting ? 0.85 : 0.55);
+        if (p1.isBoosting) {
+          ctx.strokeStyle = `rgba(224, 122, 95, ${alpha})`;
+          ctx.lineWidth = (i / plane.trail.length) * 9;
+        } else if (p1.inThermal) {
+          ctx.strokeStyle = `rgba(255, 250, 230, ${alpha * 1.2})`;
+          ctx.lineWidth = (i / plane.trail.length) * 5.5;
+        } else {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+          ctx.lineWidth = (i / plane.trail.length) * 5;
+        }
         ctx.beginPath();
         ctx.moveTo(p0.x - cameraX, p0.y);
         ctx.lineTo(p1.x - cameraX, p1.y);
