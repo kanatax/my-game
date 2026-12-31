@@ -13,7 +13,6 @@
     --accent: #e07a5f;
     --accent-hover: #d1664a;
     --gold: #d4a336;
-    --danger: #5c6b73;
   }
 
   * {
@@ -361,7 +360,7 @@
       <span class="value" id="hudShards" style="color: var(--gold);">0</span>
     </div>
     <div class="pill">
-      <span class="label">速度</span>
+      <span class="label">追い風</span>
       <div class="boost-bar-wrap">
         <div class="boost-bar" id="boostBar"></div>
       </div>
@@ -381,8 +380,8 @@
   <div class="card">
     <h1>風乗りの紙飛行機</h1>
     <p class="subtitle">
-      カラスや向かい風をかわしながら、<br>
-      上昇気流と追い風リングをつないで遠くへ飛ぼう。
+      追い風マックスからスタート！<br>
+      固定マップを覚えて、最高記録を目指そう。
     </p>
     <div class="actions-row" style="margin-bottom: 12px;">
       <button class="btn-primary" id="startBtn">空へ飛ばす</button>
@@ -487,8 +486,22 @@
   const retryBtn = document.getElementById('retryBtn');
   const toTitleBtn = document.getElementById('toTitleBtn');
 
+  // Seeded PRNG for FIXED MAP (毎回同じマップを生成)
+  const MAP_SEED = 20261231;
+  let rngState = MAP_SEED;
+  function resetMapRng() {
+    rngState = MAP_SEED;
+  }
+  function mapRand() {
+    // Mulberry32
+    let t = (rngState += 0x6D2B79F5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
   // Persistent Save Data
-  const SAVE_KEY = 'paper_plane_wind_save_v2';
+  const SAVE_KEY = 'paper_plane_wind_save_v3';
   const defaultSave = {
     bestDist: 0,
     shards: 0,
@@ -661,7 +674,7 @@
     {
       key: 'launch',
       name: '折りの鋭さ',
-      desc: '初速と追い風リングの加速アップ',
+      desc: '追い風リングの加速と最高速アップ',
       max: 5,
       cost: (lv) => 15 + lv * 18
     },
@@ -820,6 +833,7 @@
   function startGame() {
     ensureAudio();
     playLaunchSound();
+    resetMapRng(); // 毎回同じマップにリセット
 
     mode = 'playing';
     isHolding = false;
@@ -840,12 +854,13 @@
     floatTexts = [];
     comboPill.classList.remove('active');
 
-    const launchBonus = save.upgrades.launch * 38;
+    const launchBonus = save.upgrades.launch * 22;
     plane.x = 0;
-    plane.y = groundY - Math.min(240, height * 0.42);
-    plane.vx = 360 + launchBonus;
-    plane.vy = -40;
-    plane.angle = -0.1;
+    plane.y = groundY - Math.min(280, height * 0.5);
+    // 追い風マックスでスタート！
+    plane.vx = 610 + launchBonus;
+    plane.vy = -65;
+    plane.angle = -0.14;
     plane.trail = [];
 
     shards = [];
@@ -854,8 +869,23 @@
     headwinds = [];
     crows = [];
     particles = [];
-    nextSpawnX = 480;
 
+    // スタート直後のサポート（上昇気流と追い風リング）を固定配置
+    thermals.push({
+      x: 340,
+      width: 110,
+      strength: 290,
+      phase: 0
+    });
+    rings.push({
+      x: 520,
+      y: Math.max(120, groundY - Math.min(300, height * 0.52)),
+      used: false,
+      pulse: 0
+    });
+    addFloatText(140, plane.y - 36, '追い風 MAX！', '#e07a5f');
+
+    nextSpawnX = 680;
     for (let i = 0; i < 6; i++) spawnSegment();
   }
 
@@ -865,67 +895,66 @@
 
   function spawnSegment() {
     const segDist = nextSpawnX / 20;
-    // Gradually increase difficulty with distance
     const difficulty = Math.min(1, segDist / 700);
-    const gap = 360 + Math.random() * 190;
+    const gap = 360 + mapRand() * 190;
     const baseX = nextSpawnX;
     nextSpawnX += gap;
 
     // Shards arc
-    if (Math.random() < 0.78) {
-      const arcY = 90 + Math.random() * (groundY - 210);
-      const count = 3 + Math.floor(Math.random() * 3);
+    if (mapRand() < 0.78) {
+      const arcY = 90 + mapRand() * (groundY - 210);
+      const count = 3 + Math.floor(mapRand() * 3);
       for (let i = 0; i < count; i++) {
         shards.push({
           x: baseX + i * 48,
           y: arcY + Math.sin(i * 0.85) * 34,
           collected: false,
-          bob: Math.random() * Math.PI * 2
+          bob: mapRand() * Math.PI * 2
         });
       }
     }
 
     // Wind boost ring
-    if (Math.random() < 0.56) {
+    if (mapRand() < 0.56) {
       rings.push({
-        x: baseX + 110 + Math.random() * 140,
-        y: 100 + Math.random() * (groundY - 210),
+        x: baseX + 110 + mapRand() * 140,
+        y: 100 + mapRand() * (groundY - 210),
         used: false,
-        pulse: Math.random() * Math.PI * 2
+        pulse: mapRand() * Math.PI * 2
       });
     }
 
-    // Thermal updraft (slightly rarer further out)
-    if (Math.random() < lerp(0.46, 0.28, difficulty)) {
+    // Thermal updraft
+    if (mapRand() < lerp(0.46, 0.28, difficulty)) {
       thermals.push({
-        x: baseX + 60 + Math.random() * 200,
-        width: 82 + Math.random() * 52,
-        strength: 240 + Math.random() * 90,
-        phase: Math.random() * Math.PI * 2
+        x: baseX + 60 + mapRand() * 200,
+        width: 82 + mapRand() * 52,
+        strength: 240 + mapRand() * 90,
+        phase: mapRand() * Math.PI * 2
       });
     }
 
-    // Headwind zone (obstacle that slows you down & pushes slightly down)
-    if (segDist > 40 && Math.random() < lerp(0.18, 0.44, difficulty)) {
+    // Headwind zone
+    if (segDist > 55 && mapRand() < lerp(0.18, 0.44, difficulty)) {
       headwinds.push({
-        x: baseX + 160 + Math.random() * 180,
-        y: 80 + Math.random() * (groundY - 220),
-        w: 110 + Math.random() * 70,
-        h: 90 + Math.random() * 50,
-        phase: Math.random() * Math.PI * 2
+        x: baseX + 160 + mapRand() * 180,
+        y: 80 + mapRand() * (groundY - 220),
+        w: 110 + mapRand() * 70,
+        h: 90 + mapRand() * 50,
+        phase: mapRand() * Math.PI * 2
       });
     }
 
     // Crows (flying hazard)
-    if (segDist > 25 && Math.random() < lerp(0.28, 0.72, difficulty)) {
-      const crowCount = Math.random() < difficulty * 0.5 ? 2 : 1;
+    if (segDist > 40 && mapRand() < lerp(0.28, 0.72, difficulty)) {
+      const crowCount = mapRand() < difficulty * 0.5 ? 2 : 1;
       for (let i = 0; i < crowCount; i++) {
         crows.push({
-          x: baseX + 220 + Math.random() * 220 + i * 70,
-          y: 75 + Math.random() * (groundY - 150),
-          speed: 75 + Math.random() * 55 + difficulty * 45,
-          wing: Math.random() * Math.PI * 2,
-          bob: Math.random() * Math.PI * 2,
+          x: baseX + 220 + mapRand() * 220 + i * 70,
+          y: 75 + mapRand() * (groundY - 150),
+          speed: 75 + mapRand() * 55 + difficulty * 45,
+          wing: mapRand() * Math.PI * 2,
+          bob: mapRand() * Math.PI * 2,
           hit: false
         });
       }
@@ -1043,6 +1072,7 @@
     const liftLv = save.upgrades.lift;
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
+    const maxSpeed = 680 + launchLv * 22;
 
     // Combo decay
     if (comboTimer > 0) {
@@ -1053,25 +1083,19 @@
       }
     }
 
-    // Flight Physics (balanced: diving builds speed, holding up drains speed)
+    // Flight Physics
     const gravity = Math.max(120, 215 - liftLv * 16);
     const targetAngle = isHolding ? -0.5 : 0.28;
     const turnRate = isHolding ? 5.0 : 3.4;
     plane.angle += (targetAngle - plane.angle) * Math.min(1, turnRate * dt);
 
-    // Diving accelerates; climbing noticeably trades speed for altitude
     const speedChange = Math.sin(plane.angle) * 285;
     plane.vx += speedChange * dt;
 
-    // Air drag (slightly stronger when climbing so you can't hold forever)
     const drag = Math.max(0.03, (isHolding ? 0.16 : 0.055) - liftLv * 0.008);
     plane.vx -= plane.vx * drag * dt;
+    plane.vx = Math.max(130, Math.min(maxSpeed, plane.vx));
 
-    // Stall threshold
-    plane.vx = Math.max(130, Math.min(680, plane.vx));
-
-    // Vertical velocity (FIXED sign: negative angle = up)
-    // Lift weakens when speed drops below ~220 (stall feel)
     const speedFactor = Math.max(0.32, Math.min(1.15, (plane.vx - 90) / 220));
     const glideLift = Math.sin(plane.angle) * plane.vx * 1.05 * speedFactor;
     plane.vy = lerp(plane.vy, glideLift + gravity * 0.36, Math.min(1, dt * 5.2));
@@ -1082,12 +1106,12 @@
       const dx = Math.abs(plane.x - th.x);
       if (dx < th.width * 0.55) {
         plane.vy -= th.strength * dt * 2.1;
-        plane.vx = Math.min(680, plane.vx + 22 * dt);
+        plane.vx = Math.min(maxSpeed, plane.vx + 22 * dt);
         inThermal = true;
       }
     });
 
-    // Headwind zones (obstacle)
+    // Headwind zones
     headwinds.forEach((hw) => {
       if (
         plane.x > hw.x - hw.w * 0.5 &&
@@ -1100,25 +1124,20 @@
       }
     });
 
-    // Apply position
     plane.x += plane.vx * dt;
     plane.y += plane.vy * dt;
 
-    // Soft ceiling
     if (plane.y < 36) {
       plane.y = 36;
       if (plane.vy < 0) plane.vy = 0;
     }
 
-    // Distance & Camera
     distance = Math.max(distance, plane.x / 20);
     cameraX = plane.x - Math.min(200, width * 0.24);
 
-    // Trail
     plane.trail.push({ x: plane.x, y: plane.y, inThermal });
     if (plane.trail.length > 26) plane.trail.shift();
 
-    // Spawn ahead
     while (nextSpawnX < plane.x + width + 450) {
       spawnSegment();
     }
@@ -1146,7 +1165,7 @@
       }
     });
 
-    // Wind Boost Rings (with Combo!)
+    // Wind Boost Rings
     rings.forEach((r) => {
       r.pulse += dt * 3;
       if (r.used) return;
@@ -1159,7 +1178,7 @@
         const bonusShards = Math.min(ringCombo, 5);
         runShards += bonusShards;
 
-        plane.vx = Math.min(720, plane.vx + 165 + launchLv * 26);
+        plane.vx = Math.min(maxSpeed + 40, plane.vx + 165 + launchLv * 26);
         plane.vy -= 85;
         shakeTime = 0.14;
         playBoostSound(ringCombo);
@@ -1171,7 +1190,7 @@
       }
     });
 
-    // Crows (flying obstacles)
+    // Crows
     crows.forEach((c) => {
       c.x -= c.speed * dt;
       c.wing += dt * 9.5;
@@ -1197,14 +1216,12 @@
       }
     });
 
-    // Floating texts
     floatTexts.forEach((f) => {
       f.y -= 42 * dt;
       f.life -= dt;
     });
     floatTexts = floatTexts.filter((f) => f.life > 0);
 
-    // Update particles
     particles.forEach((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -1213,7 +1230,6 @@
     });
     particles = particles.filter((p) => p.life > 0);
 
-    // Cleanup behind camera
     const cutoff = cameraX - 260;
     shards = shards.filter((s) => s.x > cutoff && !s.collected);
     rings = rings.filter((r) => r.x > cutoff);
@@ -1221,12 +1237,10 @@
     headwinds = headwinds.filter((h) => h.x + h.w > cutoff);
     crows = crows.filter((c) => c.x > cutoff);
 
-    // HUD Update
     hudDist.textContent = `${Math.floor(distance)} m`;
     hudShards.textContent = runShards;
-    boostBar.style.width = `${Math.round(Math.min(1, Math.max(0, (plane.vx - 130) / 480)) * 100)}%`;
+    boostBar.style.width = `${Math.round(Math.min(1, Math.max(0, (plane.vx - 130) / (maxSpeed - 130))) * 100)}%`;
 
-    // Ground landing
     if (plane.y >= groundY - 12) {
       plane.y = groundY - 12;
       spawnParticles(plane.x, groundY - 4, '#d9d2c5', 14, 110);
@@ -1270,13 +1284,11 @@
     ctx.globalAlpha = alpha;
     const flap = Math.sin(wingPhase) * 11;
 
-    // Body
     ctx.fillStyle = '#2d3436';
     ctx.beginPath();
     ctx.ellipse(0, 0, 15, 7, -0.08, 0, Math.PI * 2);
     ctx.fill();
 
-    // Beak (facing left towards player)
     ctx.fillStyle = '#d4a336';
     ctx.beginPath();
     ctx.moveTo(-14, -2);
@@ -1285,7 +1297,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Wings
     ctx.strokeStyle = '#1e2426';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
@@ -1299,7 +1310,6 @@
     ctx.quadraticCurveTo(10, -12 + flap * 0.7, 22, -2 + flap * 0.8);
     ctx.stroke();
 
-    // Eye
     ctx.fillStyle = '#f5f6fa';
     ctx.beginPath();
     ctx.arc(-9, -2, 1.8, 0, Math.PI * 2);
@@ -1317,7 +1327,6 @@
       ctx.globalAlpha = 0.5;
     }
 
-    // Subtle soft shadow
     ctx.fillStyle = 'rgba(44, 62, 80, 0.14)';
     ctx.beginPath();
     ctx.moveTo(24, 6);
@@ -1326,7 +1335,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Lower fold (cool cream)
     ctx.fillStyle = '#dde5e9';
     ctx.beginPath();
     ctx.moveTo(24, 0);
@@ -1335,7 +1343,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Inner keel (darker shadow fold)
     ctx.fillStyle = '#bccad1';
     ctx.beginPath();
     ctx.moveTo(24, 0);
@@ -1344,7 +1351,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Main upper wing (crisp warm white)
     ctx.fillStyle = '#fdfbf7';
     ctx.beginPath();
     ctx.moveTo(24, 0);
@@ -1353,7 +1359,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Accent stripe (warm terracotta)
     ctx.strokeStyle = '#e07a5f';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1373,7 +1378,6 @@
       ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
     }
 
-    // Sky gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
     skyGrad.addColorStop(0, rgb(pal.top));
     skyGrad.addColorStop(0.58, rgb(pal.mid));
@@ -1381,7 +1385,6 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Sun / soft glow
     const sunX = width * 0.78;
     const sunY = height * 0.22;
     const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 110);
@@ -1393,14 +1396,12 @@
     ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
     ctx.fill();
 
-    // Clouds (parallax)
     clouds.forEach((c) => {
       let cx = (c.x - cameraX * c.speed) % (width + 420);
       if (cx < -200) cx += width + 420;
       drawCloud(cx, c.y, c.scale, c.alpha);
     });
 
-    // Distant background birds
     ctx.strokeStyle = 'rgba(44, 62, 80, 0.32)';
     ctx.lineWidth = 1.6;
     bgBirds.forEach((b) => {
@@ -1412,17 +1413,14 @@
       ctx.stroke();
     });
 
-    // Parallax Hills
     drawHillLayer(0.14, 92, 42, 0.0022, rgb(pal.hill1));
     drawHillLayer(0.32, 42, 28, 0.0036, rgb(pal.hill2));
 
-    // Ground meadow
     ctx.fillStyle = rgb(pal.ground);
     ctx.fillRect(0, groundY, width, height - groundY);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.fillRect(0, groundY, width, 4);
 
-    // Thermals (soft rising air columns)
     thermals.forEach((th) => {
       const sx = th.x - cameraX;
       if (sx < -th.width || sx > width + th.width) return;
@@ -1446,7 +1444,6 @@
       }
     });
 
-    // Headwind zones (muted slate-grey gust rectangles)
     headwinds.forEach((hw) => {
       const sx = hw.x - cameraX;
       if (sx + hw.w * 0.5 < -20 || sx - hw.w * 0.5 > width + 20) return;
@@ -1457,7 +1454,6 @@
       ctx.roundRect(sx - hw.w * 0.5, hw.y - hw.h * 0.5, hw.w, hw.h, 18);
       ctx.fill();
 
-      // Left-blowing wind streaks
       ctx.strokeStyle = 'rgba(72, 88, 102, 0.45)';
       ctx.lineWidth = 2;
       for (let i = 0; i < 4; i++) {
@@ -1472,7 +1468,6 @@
       ctx.restore();
     });
 
-    // Boost Rings
     rings.forEach((r) => {
       const sx = r.x - cameraX;
       if (sx < -80 || sx > width + 80) return;
@@ -1496,7 +1491,6 @@
       ctx.restore();
     });
 
-    // Wind Shards
     shards.forEach((s) => {
       if (s.collected) return;
       const sx = s.x - cameraX;
@@ -1529,7 +1523,6 @@
       ctx.restore();
     });
 
-    // Crows
     crows.forEach((c) => {
       const sx = c.x - cameraX;
       if (sx < -50 || sx > width + 50) return;
@@ -1537,7 +1530,6 @@
       drawCrow(sx, sy, c.wing, c.hit ? 0.35 : 1);
     });
 
-    // Plane trail
     if (plane.trail.length > 2 && (mode === 'playing' || mode === 'paused')) {
       ctx.lineCap = 'round';
       for (let i = 1; i < plane.trail.length; i++) {
@@ -1555,7 +1547,6 @@
       }
     }
 
-    // Plane
     if (mode === 'playing' || mode === 'paused') {
       drawPaperPlane(plane.x - cameraX, plane.y, plane.angle);
     } else if (mode === 'title') {
@@ -1563,7 +1554,6 @@
       drawPaperPlane(width * 0.24, demoY, Math.cos(worldTime * 2) * 0.08 - 0.05);
     }
 
-    // Particles
     particles.forEach((p) => {
       const alpha = Math.max(0, p.life / p.maxLife);
       ctx.globalAlpha = alpha;
@@ -1574,7 +1564,6 @@
     });
     ctx.globalAlpha = 1;
 
-    // Floating Texts
     ctx.textAlign = 'center';
     ctx.font = 'bold 14px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
     floatTexts.forEach((f) => {
