@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CHRONO ECHO - クロノ・エコー</title>
+<style>
+  :root {
+    --bg-base: #0f172a;
+    --bg-panel: rgba(30, 41, 59, 0.92);
+    --bg-canvas: #131c2e;
+    --border: rgba(148, 163, 184, 0.25);
+    --text-main: #f1f5f9;
+    --text-sub: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --rose: #f43f5e;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 上部HUD */
+  .hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .hud-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .stage-badge {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .goal-text {
+    font-size: 13px;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-center {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .echo-badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.7);
+    color: var(--text-sub);
+    min-width: 82px;
+    text-align: center;
+  }
+  .echo-badge.ready { color: var(--text-sub); border-color: var(--border); }
+  .echo-badge.recording { color: var(--amber); border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); }
+  .echo-badge.active { color: var(--accent); border-color: rgba(56, 189, 248, 0.55); background: var(--accent-soft); }
+
+  .echo-bar-wrap {
+    width: 110px;
+    height: 8px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .echo-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: background-color 0.15s;
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud-btn {
+    background: rgba(15, 23, 42, 0.75);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .hud-btn:hover { background: rgba(51, 65, 85, 0.85); border-color: rgba(148, 163, 184, 0.5); }
+  .hud-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .hud-btn.off { color: var(--text-sub); opacity: 0.7; }
+
+  /* メイン領域 */
+  .stage-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 10px;
+  }
+
+  canvas#game {
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 960 / 540;
+    display: block;
+  }
+
+  /* 下部PCキーガイド */
+  .hud-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 7px 14px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-sub);
+    flex-wrap: wrap;
+  }
+  .key-item { display: inline-flex; align-items: center; gap: 5px; }
+  .key-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* オーバーレイ */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 16px;
+  }
+  .overlay.hidden { display: none; }
+
+  .card {
+    width: 100%;
+    max-width: 560px;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    text-align: center;
+  }
+
+  .title-logo {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--text-main);
+    margin: 0 0 6px;
+  }
+  .title-sub {
+    font-size: 13px;
+    color: var(--accent);
+    margin: 0 0 20px;
+    letter-spacing: 0.08em;
+  }
+
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 22px;
+    text-align: left;
+  }
+  .step-box {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .step-num {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 26px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn-primary:hover { opacity: 0.92; }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .btn-secondary {
+    background: rgba(15, 23, 42, 0.75);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-secondary:hover { background: rgba(51, 65, 85, 0.9); }
+
+  /* ステージセレクト */
+  .stage-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 16px 0 18px;
+  }
+  .stage-card {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 6px;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .stage-card:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+  .stage-card.cleared { border-color: rgba(16, 185, 129, 0.6); }
+  .stage-card .sc-num { font-size: 16px; font-weight: 800; display: block; }
+  .stage-card .sc-status { font-size: 10px; color: var(--text-sub); margin-top: 2px; display: block; }
+  .stage-card.cleared .sc-status { color: var(--emerald); font-weight: 700; }
+
+  /* スマホコントローラー */
+  .touch-controls {
+    position: absolute;
+    inset: auto 0 10px 0;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 16px;
+    pointer-events: none;
+    z-index: 25;
+  }
+  .touch-controls.show { display: flex; }
+  .touch-group {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .touch-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(15, 23, 42, 0.72);
+    color: var(--text-main);
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    touch-action: none;
+  }
+  .touch-btn:active, .touch-btn.pressed {
+    background: rgba(56, 189, 248, 0.35);
+    border-color: var(--accent);
+  }
+  .touch-btn.echo { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
+  .touch-btn.jump { width: 68px; height: 68px; border-color: rgba(56, 189, 248, 0.6); color: var(--accent); }
+
+  @media (max-width: 640px) {
+    .steps-grid { grid-template-columns: 1fr; }
+    .stage-grid { grid-template-columns: repeat(3, 1fr); }
+    .goal-text { font-size: 12px; }
+    .hud-bottom { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hud-top">
+  <div class="hud-left">
+    <span class="stage-badge" id="hud-stage">STAGE 1 / 12</span>
+    <span class="goal-text" id="hud-goal">スイッチを踏んで扉を開け、ゴールへ向かおう</span>
+  </div>
+  <div class="hud-center">
+    <span class="echo-badge ready" id="echo-badge">READY</span>
+    <div class="echo-bar-wrap" title="エコー時間 (最大6秒)">
+      <div class="echo-bar-fill" id="echo-bar"></div>
+    </div>
+  </div>
+  <div class="hud-right">
+    <button class="hud-btn" id="btn-stages">STAGES</button>
+    <button class="hud-btn" id="btn-retry">RETRY</button>
+    <button class="hud-btn active" id="btn-bgm">BGM ON</button>
+    <button class="hud-btn active" id="btn-se">SE ON</button>
+    <button class="hud-btn" id="btn-pad" title="スマホ操作パネル切替">PAD</button>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <!-- スマホ向けコントローラー -->
+  <div class="touch-controls" id="touch-controls">
+    <div class="touch-group">
+      <button class="touch-btn" id="t-left">◀</button>
+      <button class="touch-btn" id="t-right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="touch-btn echo" id="t-echo">ECHO</button>
+      <button class="touch-btn jump" id="t-jump">JUMP</button>
+    </div>
+  </div>
+
+  <!-- タイトル画面 -->
+  <div class="overlay" id="overlay-title">
+    <div class="card">
+      <h1 class="title-logo">CHRONO ECHO</h1>
+      <p class="title-sub">タイムループ・パズルアクション（全12ステージ）</p>
+      <div class="steps-grid">
+        <div class="step-box">
+          <span class="step-num">STEP 1</span><br>
+          <strong>Eキー</strong>で行動の録音を開始（最大6秒）
+        </div>
+        <div class="step-box">
+          <span class="step-num">STEP 2</span><br>
+          もう一度<strong>Eキー</strong>で過去の自分（エコー）を再生
+        </div>
+        <div class="step-box">
+          <span class="step-num">STEP 3</span><br>
+          エコーにスイッチを踏ませ、扉やリフトを突破しよう
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-start">PLAY</button>
+        <button class="btn-secondary" id="btn-open-stages">STAGE SELECT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ステージセレクト画面 -->
+  <div class="overlay hidden" id="overlay-stages">
+    <div class="card">
+      <h2 style="margin:0 0 4px; font-size:20px;">STAGE SELECT</h2>
+      <p style="margin:0; font-size:12px; color:var(--text-sub);">クリア状況は自動で保存されます</p>
+      <div class="stage-grid" id="stage-grid"></div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btn-close-stages">閉じる</button>
+        <button class="btn-secondary" id="btn-reset-progress" style="color:var(--rose); border-color:rgba(244,63,94,0.4);">進捗リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ステージクリア画面 -->
+  <div class="overlay hidden" id="overlay-clear">
+    <div class="card">
+      <h2 id="clear-title" style="margin:0 0 8px; font-size:26px; color:var(--emerald);">STAGE CLEAR!</h2>
+      <p id="clear-desc" style="margin:0 0 22px; font-size:14px; color:var(--text-sub);">次の実験室が解放されました。</p>
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-next">NEXT STAGE</button>
+        <button class="btn-secondary" id="btn-clear-stages">STAGE SELECT</button>
+        <button class="btn-secondary" id="btn-clear-retry">もう一度遊ぶ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <span class="key-item"><span class="key-badge">A</span><span class="key-badge">D</span> / <span class="key-badge">◀</span><span class="key-badge">▶</span> 移動</span>
+  <span class="key-item"><span class="key-badge">Space</span> / <span class="key-badge">W</span> / <span class="key-badge">▲</span> ジャンプ</span>
+  <span class="key-item"><span class="key-badge">E</span> / <span class="key-badge">Shift</span> エコー録音・再生・解除</span>
+  <span class="key-item"><span class="key-badge">R</span> リトライ</span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 960;
+  const H = 540;
+  const FIXED_DT = 1 / 60;
+  const MAX_ECHO_TIME = 6.0;
+  const STORAGE_KEY = 'chrono_echo_cleared_v1';
+
+  // UI要素
+  const hudStage = document.getElementById('hud-stage');
+  const hudGoal = document.getElementById('hud-goal');
+  const echoBadge = document.getElementById('echo-badge');
+  const echoBar = document.getElementById('echo-bar');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayStages = document.getElementById('overlay-stages');
+  const overlayClear = document.getElementById('overlay-clear');
+  const stageGrid = document.getElementById('stage-grid');
+  const clearTitle = document.getElementById('clear-title');
+  const clearDesc = document.getElementById('clear-desc');
+  const touchControls = document.getElementById('touch-controls');
+
+  const btnBgm = document.getElementById('btn-bgm');
+  const btnSe = document.getElementById('btn-se');
+  const btnPad = document.getElementById('btn-pad');
+
+  // --- サウンドエンジン (Web Audio API) ---
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.bgmEnabled = true;
+      this.seEnabled = true;
+      this.bgmGain = null;
+      this.bgmStarted = false;
+      this.stepTimer = null;
+      this.stepIndex = 0;
+    }
+
+    ensure() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = this.bgmEnabled ? 0.22 : 0.0;
+        this.bgmGain.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.bgmStarted && this.ctx) {
+        this.startBgmLoop();
+      }
+    }
+
+    startBgmLoop() {
+      this.bgmStarted = true;
+      // 落ち着いたSFラボ調コード進行: Am9 -> Fmaj7 -> Cmaj9 -> G6
+      const chords = [
+        [220.00, 261.63, 329.63, 392.00, 493.88],
+        [174.61, 220.00, 261.63, 329.63, 392.00],
+        [261.63, 329.63, 392.00, 493.88, 587.33],
+        [196.00, 246.94, 293.66, 329.63, 392.00],
+      ];
+      const basses = [110.00, 87.31, 130.81, 98.00];
+
+      const playStep = () => {
+        if (!this.ctx || !this.bgmGain) return;
+        const now = this.ctx.currentTime;
+        const bar = Math.floor(this.stepIndex / 8) % chords.length;
+        const beat = this.stepIndex % 8;
+        const chord = chords[bar];
+
+        // パッド（小節頭）
+        if (beat === 0) {
+          for (let i = 0; i < 3; i++) {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(chord[i], now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.09, now + 0.6);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+            osc.connect(g);
+            g.connect(this.bgmGain);
+            osc.start(now);
+            osc.stop(now + 3.5);
+          }
+          // ベース
+          const bOsc = this.ctx.createOscillator();
+          const bGain = this.ctx.createGain();
+          bOsc.type = 'triangle';
+          bOsc.frequency.setValueAtTime(basses[bar], now);
+          bGain.gain.setValueAtTime(0.0001, now);
+          bGain.gain.linearRampToValueAtTime(0.14, now + 0.25);
+          bGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.3);
+          bOsc.connect(bGain);
+          bGain.connect(this.bgmGain);
+          bOsc.start(now);
+          bOsc.stop(now + 3.4);
+        }
+
+        // 控えめなアルペジオ
+        const arpPattern = [0, 2, 1, 3, 2, 4, 3, 1];
+        const noteFreq = chord[arpPattern[beat] % chord.length];
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(noteFreq * 2, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.045, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+        osc.connect(g);
+        g.connect(this.bgmGain);
+        osc.start(now);
+        osc.stop(now + 0.45);
+
+        this.stepIndex++;
+      };
+
+      playStep();
+      this.stepTimer = setInterval(playStep, 430);
+    }
+
+    setBgm(on) {
+      this.bgmEnabled = on;
+      if (this.ctx && this.bgmGain) {
+        const now = this.ctx.currentTime;
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.linearRampToValueAtTime(on ? 0.22 : 0.0, now + 0.12);
+      }
+    }
+
+    playTone(freq, dur, type = 'sine', vol = 0.12, endFreq = null) {
+      if (!this.seEnabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    jump() { this.playTone(280, 0.12, 'triangle', 0.10, 480); }
+    switchOn() { this.playTone(520, 0.10, 'sine', 0.11, 740); }
+    echoStart() { this.playTone(360, 0.16, 'sine', 0.12, 540); }
+    echoPlay() { this.playTone(540, 0.18, 'triangle', 0.12, 320); }
+    echoClear() { this.playTone(260, 0.12, 'sine', 0.08, 180); }
+    hit() { this.playTone(180, 0.22, 'sawtooth', 0.10, 75); }
+    clear() {
+      this.playTone(440, 0.14, 'sine', 0.12);
+      setTimeout(() => this.playTone(554.37, 0.14, 'sine', 0.12), 110);
+      setTimeout(() => this.playTone(659.25, 0.24, 'sine', 0.14), 220);
+      setTimeout(() => this.playTone(880, 0.35, 'sine', 0.14), 340);
+    }
+  }
+  const audio = new AudioEngine();
+
+  // --- 全12ステージ定義 ---
+  function createStages() {
+    const floor = (y = 480) => ({ x: 0, y, w: W, h: H - y });
+    const leftWall = { x: 0, y: 0, w: 20, h: H };
+    const rightWall = { x: W - 20, y: 0, w: 20, h: H };
+    const ceiling = { x: 0, y: 0, w: W, h: 20 };
+    const bounds = () => [leftWall, rightWall, ceiling];
+
+    return [
+      // Stage 1: 基本のスイッチ＆扉
+      {
+        name: '基本操作：スイッチと扉',
+        goal: 'スイッチを踏んで扉を開け、ゴールへ向かおう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [...bounds(), floor()],
+        switches: [{ id: 's1', x: 320, y: 468, w: 56, h: 12, color: '#38bdf8' }],
+        doors: [{ id: 'd1', x: 640, y: 340, w: 24, h: 140, trigger: 's1', color: '#38bdf8' }],
+        lifts: [], lasers: [], drones: []
+      },
+      // Stage 2: 初めてのエコー
+      {
+        name: 'エコー入門：過去の自分',
+        goal: 'Eキーでスイッチの上にエコーを残し、開いた扉を通ろう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [...bounds(), floor(), { x: 620, y: 20, w: 24, h: 320 }],
+        switches: [{ id: 's1', x: 260, y: 468, w: 56, h: 12, color: '#f59e0b' }],
+        doors: [{ id: 'd1', x: 620, y: 340, w: 24, h: 140, trigger: 's1', color: '#f59e0b' }],
+        lifts: [], lasers: [], drones: []
+      },
+      // Stage 3: 段差とスイッチ
+      {
+        name: '立体ラボ：高台のスイッチ',
+        goal: '段差の上でエコーを録音し、下の扉を開けよう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 210, y: 390, w: 120, h: 20 },
+          { x: 370, y: 310, w: 150, h: 20 },
+          { x: 640, y: 20, w: 24, h: 330 }
+        ],
+        switches: [{ id: 's1', x: 420, y: 298, w: 56, h: 12, color: '#38bdf8' }],
+        doors: [{ id: 'd1', x: 640, y: 350, w: 24, h: 130, trigger: 's1', color: '#38bdf8' }],
+        lifts: [], lasers: [], drones: []
+      },
+      // Stage 4: 移動リフト
+      {
+        name: 'リフト制御',
+        goal: 'スイッチでリフトを動かし、高台のゴールへ到達しよう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 830, y: 210, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 680, y: 280, w: 260, h: 200 }
+        ],
+        switches: [{ id: 's1', x: 240, y: 468, w: 56, h: 12, color: '#10b981' }],
+        doors: [],
+        lifts: [{ id: 'l1', x: 480, y: 440, w: 110, h: 20, x1: 480, y1: 440, x2: 480, y2: 280, speed: 120, trigger: 's1', color: '#10b981' }],
+        lasers: [], drones: []
+      },
+      // Stage 5: レーザーゲート
+      {
+        name: 'レーザー遮断',
+        goal: 'エコーでスイッチを押してレーザーを消そう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 460, y: 280, w: 120, h: 20 }
+        ],
+        switches: [{ id: 's1', x: 250, y: 468, w: 56, h: 12, color: '#f43f5e' }],
+        doors: [],
+        lifts: [],
+        lasers: [{ id: 'lz1', x: 580, y: 20, w: 14, h: 460, trigger: 's1', invert: true, color: '#f43f5e' }],
+        drones: []
+      },
+      // Stage 6: 巡回ドローン
+      {
+        name: '監視ドローン',
+        goal: 'ドローンを飛び越え、スイッチで扉を開けよう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 260, y: 370, w: 140, h: 20 },
+          { x: 660, y: 20, w: 24, h: 330 }
+        ],
+        switches: [{ id: 's1', x: 302, y: 358, w: 56, h: 12, color: '#f59e0b' }],
+        doors: [{ id: 'd1', x: 660, y: 350, w: 24, h: 130, trigger: 's1', color: '#f59e0b' }],
+        lifts: [], lasers: [],
+        drones: [{ x: 460, y: 420, w: 32, h: 24, x1: 420, x2: 600, speed: 125 }]
+      },
+      // Stage 7: 二重扉
+      {
+        name: 'ツイントリガー',
+        goal: '自分とエコーで2つのスイッチを同時に踏もう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 540, y: 20, w: 22, h: 330 },
+          { x: 690, y: 20, w: 22, h: 330 }
+        ],
+        switches: [
+          { id: 's1', x: 210, y: 468, w: 56, h: 12, color: '#38bdf8' },
+          { id: 's2', x: 410, y: 468, w: 56, h: 12, color: '#10b981' }
+        ],
+        doors: [
+          { id: 'd1', x: 540, y: 350, w: 22, h: 130, trigger: 's1', color: '#38bdf8' },
+          { id: 'd2', x: 690, y: 350, w: 22, h: 130, trigger: 's2', color: '#10b981' }
+        ],
+        lifts: [], lasers: [], drones: []
+      },
+      // Stage 8: リフト＆レーザー
+      {
+        name: '上昇と遮断',
+        goal: 'エコーでレーザーを止めつつ、リフトで上階へ',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 830, y: 170, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 620, y: 240, w: 320, h: 240 }
+        ],
+        switches: [{ id: 's1', x: 210, y: 468, w: 56, h: 12, color: '#f43f5e' }],
+        doors: [],
+        lifts: [{ id: 'l1', x: 400, y: 440, w: 120, h: 20, x1: 400, y1: 440, x2: 400, y2: 240, speed: 110, always: true, color: '#38bdf8' }],
+        lasers: [{ id: 'lz1', x: 660, y: 20, w: 14, h: 220, trigger: 's1', invert: true, color: '#f43f5e' }],
+        drones: []
+      },
+      // Stage 9: 高速監視網
+      {
+        name: 'クロス・ドローン',
+        goal: '2体のドローンを避けてスイッチを作動させよう',
+        spawn: { x: 80, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 240, y: 360, w: 130, h: 20 },
+          { x: 480, y: 290, w: 130, h: 20 },
+          { x: 700, y: 20, w: 24, h: 330 }
+        ],
+        switches: [{ id: 's1', x: 516, y: 278, w: 56, h: 12, color: '#f59e0b' }],
+        doors: [{ id: 'd1', x: 700, y: 350, w: 24, h: 130, trigger: 's1', color: '#f59e0b' }],
+        lifts: [], lasers: [],
+        drones: [
+          { x: 220, y: 430, w: 32, h: 24, x1: 180, x2: 460, speed: 145 },
+          { x: 540, y: 430, w: 32, h: 24, x1: 460, x2: 660, speed: 165 }
+        ]
+      },
+      // Stage 10: 3連リフト
+      {
+        name: 'スカイブリッジ',
+        goal: '3つの移動リフトを乗り継いでゴールへ向かおう',
+        spawn: { x: 60, y: 350 },
+        exit: { x: 840, y: 230, w: 46, h: 70 },
+        solids: [
+          ...bounds(),
+          { x: 20, y: 410, w: 140, h: 130 },
+          { x: 780, y: 300, w: 160, h: 240 }
+        ],
+        switches: [], doors: [],
+        lifts: [
+          { id: 'l1', x: 190, y: 390, w: 110, h: 18, x1: 190, y1: 390, x2: 190, y2: 260, speed: 95, always: true, color: '#38bdf8' },
+          { id: 'l2', x: 370, y: 310, w: 110, h: 18, x1: 350, y1: 310, x2: 470, y2: 310, speed: 105, always: true, color: '#10b981' },
+          { id: 'l3', x: 610, y: 380, w: 110, h: 18, x1: 610, y1: 400, x2: 610, y2: 250, speed: 115, always: true, color: '#f59e0b' }
+        ],
+        lasers: [{ id: 'lz1', x: 330, y: 360, w: 12, h: 160, always: true, color: '#f43f5e' }],
+        drones: []
+      },
+      // Stage 11: 二重セキュリティ
+      {
+        name: '二重セキュリティ',
+        goal: 'レーザーと扉の両方をエコー連携で突破しよう',
+        spawn: { x: 70, y: 420 },
+        exit: { x: 840, y: 410, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 260, y: 380, w: 120, h: 20 },
+          { x: 540, y: 20, w: 22, h: 330 },
+          { x: 700, y: 20, w: 22, h: 330 }
+        ],
+        switches: [
+          { id: 's1', x: 292, y: 368, w: 56, h: 12, color: '#f43f5e' },
+          { id: 's2', x: 420, y: 468, w: 56, h: 12, color: '#38bdf8' }
+        ],
+        doors: [{ id: 'd1', x: 700, y: 350, w: 22, h: 130, trigger: 's2', color: '#38bdf8' }],
+        lifts: [],
+        lasers: [{ id: 'lz1', x: 540, y: 350, w: 14, h: 130, trigger: 's1', invert: true, color: '#f43f5e' }],
+        drones: [{ x: 410, y: 330, w: 30, h: 22, x1: 370, x2: 500, speed: 120 }]
+      },
+      // Stage 12: 最終試験
+      {
+        name: '最終試験：クロノラボ',
+        goal: 'エコー・リフト・レーザーを制して脱出しよう！',
+        spawn: { x: 60, y: 420 },
+        exit: { x: 840, y: 170, w: 46, h: 70 },
+        solids: [
+          ...bounds(), floor(),
+          { x: 180, y: 360, w: 120, h: 20 },
+          { x: 620, y: 240, w: 320, h: 240 },
+          { x: 740, y: 20, w: 22, h: 130 }
+        ],
+        switches: [
+          { id: 's1', x: 212, y: 348, w: 56, h: 12, color: '#f59e0b' },
+          { id: 's2', x: 660, y: 228, w: 56, h: 12, color: '#38bdf8' }
+        ],
+        doors: [{ id: 'd1', x: 740, y: 150, w: 22, h: 90, trigger: 's2', color: '#38bdf8' }],
+        lifts: [{ id: 'l1', x: 400, y: 440, w: 120, h: 20, x1: 400, y1: 440, x2: 400, y2: 240, speed: 115, trigger: 's1', color: '#f59e0b' }],
+        lasers: [{ id: 'lz1', x: 560, y: 20, w: 14, h: 240, trigger: 's1', invert: true, color: '#f43f5e' }],
+        drones: [{ x: 350, y: 425, w: 32, h: 24, x1: 280, x2: 560, speed: 155 }]
+      }
+    ];
+  }
+
+  const STAGES = createStages();
+
+  // --- ゲーム状態 ---
+  let clearedSet = loadProgress();
+  let currentStageIdx = 0;
+  let stage = null;
+  let gameState = 'title'; // 'title' | 'playing' | 'clear' | 'stages'
+
+  const player = {
+    x: 80, y: 420, w: 28, h: 38,
+    vx: 0, vy: 0,
+    onGround: false,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    facing: 1
+  };
+
+  // エコー状態
+  let echoMode = 'ready'; // 'ready' | 'recording' | 'active'
+  let echoFrames = [];
+  let echoRecordTime = 0;
+  let echoPlayTime = 0;
+  const echoActor = { x: 0, y: 0, w: 28, h: 38, visible: false };
+
+  // 動的オブジェクト
+  let dynamicLifts = [];
+  let dynamicDrones = [];
+  let switchStates = {};
+  let particles = [];
+
+  // 入力
+  const keys = { left: false, right: false, jump: false };
+  let jumpJustPressed = false;
+  let manualPad = false;
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return new Set(JSON.parse(raw));
+    } catch (_) {}
+    return new Set();
+  }
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...clearedSet]));
+    } catch (_) {}
+  }
+
+  function loadStage(idx) {
+    currentStageIdx = idx;
+    const def = STAGES[idx];
+    stage = JSON.parse(JSON.stringify(def));
+
+    player.x = stage.spawn.x;
+    player.y = stage.spawn.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.coyoteTimer = 0;
+    player.jumpBuffer = 0;
+
+    echoMode = 'ready';
+    echoFrames = [];
+    echoRecordTime = 0;
+    echoPlayTime = 0;
+    echoActor.visible = false;
+
+    dynamicLifts = stage.lifts.map(l => ({ ...l, dx: 0, dy: 0, t: 0, dir: 1 }));
+    dynamicDrones = stage.drones.map(d => ({ ...d, dir: 1 }));
+    switchStates = {};
+    particles = [];
+
+    // 扉の初期状態
+    stage.doors.forEach(d => { d.openRatio = 0; });
+
+    hudStage.textContent = `STAGE ${idx + 1} / ${STAGES.length}`;
+    hudGoal.textContent = stage.goal;
+    updateEchoHud();
+  }
+
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 140;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 40,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color,
+        size: 2 + Math.random() * 3
+      });
+    }
+  }
+
+  function triggerEcho() {
+    audio.ensure();
+    if (gameState !== 'playing') return;
+
+    if (echoMode === 'ready') {
+      echoMode = 'recording';
+      echoFrames = [{ x: player.x, y: player.y }];
+      echoRecordTime = 0;
+      audio.echoStart();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#f59e0b', 12);
+    } else if (echoMode === 'recording') {
+      echoMode = 'active';
+      echoPlayTime = 0;
+      echoActor.visible = true;
+      echoActor.x = echoFrames[0].x;
+      echoActor.y = echoFrames[0].y;
+      audio.echoPlay();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#38bdf8', 12);
+    } else {
+      echoMode = 'ready';
+      echoFrames = [];
+      echoRecordTime = 0;
+      echoPlayTime = 0;
+      echoActor.visible = false;
+      audio.echoClear();
+    }
+    updateEchoHud();
+  }
+
+  function updateEchoHud() {
+    echoBadge.className = 'echo-badge ' + echoMode;
+    if (echoMode === 'ready') {
+      echoBadge.textContent = 'READY';
+      echoBar.style.width = '0%';
+      echoBar.style.background = '#38bdf8';
+    } else if (echoMode === 'recording') {
+      echoBadge.textContent = 'RECORDING';
+      echoBar.style.width = `${Math.min(100, (echoRecordTime / MAX_ECHO_TIME) * 100)}%`;
+      echoBar.style.background = '#f59e0b';
+    } else {
+      echoBadge.textContent = 'ACTIVE';
+      const dur = Math.max(0.01, (echoFrames.length - 1) * FIXED_DT);
+      echoBar.style.width = `${Math.min(100, (echoPlayTime / dur) * 100)}%`;
+      echoBar.style.background = '#38bdf8';
+    }
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  // --- 物理更新 (固定タイムステップ) ---
+  function stepPhysics(dt) {
+    if (gameState !== 'playing') return;
+
+    // 1. スイッチ判定
+    const prevSwitches = { ...switchStates };
+    stage.switches.forEach(s => {
+      const box = { x: s.x, y: s.y - 6, w: s.w, h: s.h + 6 };
+      const byPlayer = rectsOverlap(player, box);
+      const byEcho = echoActor.visible && rectsOverlap(echoActor, box);
+      switchStates[s.id] = byPlayer || byEcho;
+      if (switchStates[s.id] && !prevSwitches[s.id]) {
+        audio.switchOn();
+      }
+    });
+
+    // 2. 移動リフト更新
+    dynamicLifts.forEach(l => {
+      const oldX = l.x;
+      const oldY = l.y;
+      const active = l.always || Boolean(switchStates[l.trigger]);
+      if (active) {
+        const dist = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) || 1;
+        l.t += (l.speed / dist) * dt * l.dir;
+        if (l.t >= 1) { l.t = 1; l.dir = -1; }
+        if (l.t <= 0) { l.t = 0; l.dir = 1; }
+      } else if (l.t > 0) {
+        const dist = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) || 1;
+        l.t = Math.max(0, l.t - (l.speed / dist) * dt * 0.8);
+      }
+      l.x = l.x1 + (l.x2 - l.x1) * l.t;
+      l.y = l.y1 + (l.y2 - l.y1) * l.t;
+      l.dx = l.x - oldX;
+      l.dy = l.y - oldY;
+    });
+
+    // 3. 扉の開閉アニメーション
+    stage.doors.forEach(d => {
+      const target = switchStates[d.trigger] ? 1 : 0;
+      const spd = 4.5;
+      if (d.openRatio < target) d.openRatio = Math.min(target, d.openRatio + spd * dt);
+      if (d.openRatio > target) d.openRatio = Math.max(target, d.openRatio - spd * dt);
+    });
+
+    // 4. ドローン更新
+    dynamicDrones.forEach(d => {
+      d.x += d.speed * d.dir * dt;
+      if (d.x <= d.x1) { d.x = d.x1; d.dir = 1; }
+      if (d.x + d.w >= d.x2) { d.x = d.x2 - d.w; d.dir = -1; }
+    });
+
+    // 5. プレイヤー移動・リフト追従
+    const moveAccel = 260;
+    const gravity = 1280;
+    const jumpVel = -505;
+
+    if (jumpJustPressed) {
+      player.jumpBuffer = 0.12;
+      jumpJustPressed = false;
+    } else {
+      player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+    }
+
+    if (keys.left && !keys.right) { player.vx = -moveAccel; player.facing = -1; }
+    else if (keys.right && !keys.left) { player.vx = moveAccel; player.facing = 1; }
+    else { player.vx = 0; }
+
+    if (player.onGround) player.coyoteTimer = 0.10;
+    else player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+
+    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+      player.vy = jumpVel;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      audio.jump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#94a3b8', 6);
+    }
+
+    player.vy = Math.min(820, player.vy + gravity * dt);
+
+    // 衝突対象リスト生成
+    const colliders = [...stage.solids];
+    dynamicLifts.forEach(l => colliders.push({ x: l.x, y: l.y, w: l.w, h: l.h, isLift: true, ref: l }));
+    stage.doors.forEach(d => {
+      if (d.openRatio < 0.85) {
+        const curH = d.h * (1 - d.openRatio);
+        colliders.push({ x: d.x, y: d.y, w: d.w, h: curH, isDoor: true });
+      }
+    });
+
+    // X軸移動＆分離衝突
+    player.x += player.vx * dt;
+    for (const c of colliders) {
+      if (rectsOverlap(player, c)) {
+        if (player.vx > 0) player.x = c.x - player.w;
+        else if (player.vx < 0) player.x = c.x + c.w;
+      }
+    }
+
+    // Y軸移動＆分離衝突
+    const prevGround = player.onGround;
+    player.onGround = false;
+    let standingLift = null;
+
+    player.y += player.vy * dt;
+    for (const c of colliders) {
+      if (rectsOverlap(player, c)) {
+        if (player.vy >= 0) {
+          player.y = c.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          if (c.isLift) standingLift = c.ref;
+        } else {
+          player.y = c.y + c.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    // 乗っているリフトに差分追従
+    if (standingLift) {
+      player.x += standingLift.dx;
+      player.y += standingLift.dy;
+    }
+
+    // 閉まる扉に挟まれた際の安全押し出し
+    for (const d of stage.doors) {
+      if (d.openRatio < 0.85) {
+        const doorRect = { x: d.x, y: d.y, w: d.w, h: d.h * (1 - d.openRatio) };
+        if (rectsOverlap(player, doorRect)) {
+          const leftDist = (player.x + player.w) - doorRect.x;
+          const rightDist = (doorRect.x + doorRect.w) - player.x;
+          if (leftDist < rightDist) player.x = doorRect.x - player.w;
+          else player.x = doorRect.x + doorRect.w;
+        }
+      }
+    }
+
+    // ステージ外落下判定
+    if (player.y > H + 40) {
+      audio.hit();
+      loadStage(currentStageIdx);
+      return;
+    }
+
+    // 6. エコー録音・再生（線形補間）
+    if (echoMode === 'recording') {
+      echoRecordTime += dt;
+      echoFrames.push({ x: player.x, y: player.y });
+      if (echoRecordTime >= MAX_ECHO_TIME) {
+        echoMode = 'active';
+        echoPlayTime = 0;
+        echoActor.visible = true;
+        audio.echoPlay();
+      }
+      updateEchoHud();
+    } else if (echoMode === 'active' && echoFrames.length > 0) {
+      echoPlayTime += dt;
+      const totalDur = Math.max(FIXED_DT, (echoFrames.length - 1) * FIXED_DT);
+      if (echoPlayTime >= totalDur) {
+        // 終端位置で待機
+        const last = echoFrames[echoFrames.length - 1];
+        echoActor.x = last.x;
+        echoActor.y = last.y;
+      } else {
+        const exactIdx = echoPlayTime / FIXED_DT;
+        const i0 = Math.floor(exactIdx);
+        const i1 = Math.min(echoFrames.length - 1, i0 + 1);
+        const alpha = exactIdx - i0;
+        echoActor.x = echoFrames[i0].x + (echoFrames[i1].x - echoFrames[i0].x) * alpha;
+        echoActor.y = echoFrames[i0].y + (echoFrames[i1].y - echoFrames[i0].y) * alpha;
+      }
+      updateEchoHud();
+    }
+
+    // 7. レーザー・ドローン被弾判定（やや緩和したヒットボックス）
+    const pHit = { x: player.x + 5, y: player.y + 5, w: player.w - 10, h: player.h - 10 };
+    for (const lz of stage.lasers) {
+      const isOn = lz.always || (lz.invert ? !switchStates[lz.trigger] : Boolean(switchStates[lz.trigger]));
+      if (isOn && rectsOverlap(pHit, lz)) {
+        audio.hit();
+        loadStage(currentStageIdx);
+        return;
+      }
+    }
+    for (const dr of dynamicDrones) {
+      if (rectsOverlap(pHit, { x: dr.x + 4, y: dr.y + 4, w: dr.w - 8, h: dr.h - 8 })) {
+        audio.hit();
+        loadStage(currentStageIdx);
+        return;
+      }
+    }
+
+    // 8. ゴール判定
+    if (rectsOverlap(player, stage.exit)) {
+      audio.clear();
+      clearedSet.add(currentStageIdx);
+      saveProgress();
+      gameState = 'clear';
+      if (currentStageIdx === STAGES.length - 1) {
+        clearTitle.textContent = 'ALL STAGES CLEAR!';
+        clearDesc.textContent = '全12ステージのクロノラボ実験を制覇しました！';
+        document.getElementById('btn-next').style.display = 'none';
+      } else {
+        clearTitle.textContent = `STAGE ${currentStageIdx + 1} CLEAR!`;
+        clearDesc.textContent = `「${stage.name}」を突破しました。`;
+        document.getElementById('btn-next').style.display = 'inline-block';
+      }
+      overlayClear.classList.remove('hidden');
+    }
+
+    // 9. パーティクル
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  // --- 描画 ---
+  function drawWire(x1, y1, x2, y2, color, active) {
+    ctx.save();
+    ctx.strokeStyle = active ? color : 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = active ? 2.5 : 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = active ? -performance.now() * 0.03 : 0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1, y2);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    // 背景グリッド（落ち着いたSFラボ調）
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    if (!stage) return;
+
+    // ワイヤー（スイッチと扉/リフト/レーザーを接続）
+    stage.switches.forEach(s => {
+      const sx = s.x + s.w / 2, sy = s.y + s.h / 2;
+      const active = Boolean(switchStates[s.id]);
+      stage.doors.filter(d => d.trigger === s.id).forEach(d => drawWire(sx, sy, d.x + d.w / 2, d.y + d.h / 2, s.color, active));
+      dynamicLifts.filter(l => l.trigger === s.id).forEach(l => drawWire(sx, sy, l.x + l.w / 2, l.y + l.h / 2, s.color, active));
+      stage.lasers.filter(lz => lz.trigger === s.id).forEach(lz => drawWire(sx, sy, lz.x + lz.w / 2, lz.y + lz.h / 2, s.color, active));
+    });
+
+    // 床・壁
+    ctx.fillStyle = '#243044';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1;
+    stage.solids.forEach(b => {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    });
+
+    // ゴール
+    const ex = stage.exit;
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.fillRect(ex.x, ex.y, ex.w, ex.h);
+    ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GOAL', ex.x + ex.w / 2, ex.y - 8);
+
+    // スイッチ
+    stage.switches.forEach(s => {
+      const on = Boolean(switchStates[s.id]);
+      ctx.fillStyle = on ? s.color : '#475569';
+      const hh = on ? 6 : s.h;
+      ctx.fillRect(s.x, s.y + (s.h - hh), s.w, hh);
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(s.x, s.y + (s.h - hh), s.w, hh);
+    });
+
+    // 扉
+    stage.doors.forEach(d => {
+      const curH = d.h * (1 - d.openRatio);
+      if (curH > 2) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(d.x, d.y, d.w, curH);
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(d.x, d.y, d.w, curH);
+      }
+    });
+
+    // リフト
+    dynamicLifts.forEach(l => {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(l.x, l.y, l.w, l.h);
+      ctx.fillStyle = l.color;
+      ctx.fillRect(l.x, l.y, l.w, 4);
+    });
+
+    // レーザー
+    stage.lasers.forEach(lz => {
+      const isOn = lz.always || (lz.invert ? !switchStates[lz.trigger] : Boolean(switchStates[lz.trigger]));
+      if (isOn) {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.fillRect(lz.x - 3, lz.y, lz.w + 6, lz.h);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(lz.x + 2, lz.y, lz.w - 4, lz.h);
+      }
+    });
+
+    // ドローン
+    dynamicDrones.forEach(dr => {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(dr.x, dr.y, dr.w, dr.h);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(dr.x + (dr.dir > 0 ? dr.w - 10 : 4), dr.y + 8, 6, 6);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.7)';
+      ctx.strokeRect(dr.x, dr.y, dr.w, dr.h);
+    });
+
+    // エコー（残像）
+    if (echoActor.visible) {
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(echoActor.x, echoActor.y, echoActor.w, echoActor.h);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(echoActor.x, echoActor.y, echoActor.w, echoActor.h);
+      ctx.restore();
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ECHO', echoActor.x + echoActor.w / 2, echoActor.y - 6);
+    }
+
+    // プレイヤー
+    ctx.fillStyle = echoMode === 'recording' ? '#f59e0b' : '#f1f5f9';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '#0f172a';
+    const eyeX = player.facing > 0 ? player.x + player.w - 9 : player.x + 4;
+    ctx.fillRect(eyeX, player.y + 10, 5, 6);
+
+    // パーティクル
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // --- メインループ ---
+  let lastTime = performance.now();
+  let accumulator = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    accumulator += dt;
+    while (accumulator >= FIXED_DT) {
+      stepPhysics(FIXED_DT);
+      accumulator -= FIXED_DT;
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // --- ステージセレクト生成 ---
+  function renderStageSelect() {
+    stageGrid.innerHTML = '';
+    STAGES.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-card' + (clearedSet.has(i) ? ' cleared' : '');
+      btn.innerHTML = `<span class="sc-num">${i + 1}</span><span class="sc-status">${clearedSet.has(i) ? 'CLEAR' : 'PLAY'}</span>`;
+      btn.onclick = () => {
+        audio.ensure();
+        overlayStages.classList.add('hidden');
+        overlayTitle.classList.add('hidden');
+        overlayClear.classList.add('hidden');
+        gameState = 'playing';
+        loadStage(i);
+      };
+      stageGrid.appendChild(btn);
+    });
+  }
+
+  // --- イベントリスナー ---
+  window.addEventListener('keydown', e => {
+    audio.ensure();
+    const k = e.code;
+    if (k === 'ArrowLeft' || k === 'KeyA') keys.left = true;
+    if (k === 'ArrowRight' || k === 'KeyD') keys.right = true;
+    if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') {
+      if (!keys.jump) jumpJustPressed = true;
+      keys.jump = true;
+      e.preventDefault();
+    }
+    if ((k === 'KeyE' || k === 'ShiftLeft' || k === 'ShiftRight') && !e.repeat) triggerEcho();
+    if (k === 'KeyR' && !e.repeat && gameState === 'playing') loadStage(currentStageIdx);
+  });
+
+  window.addEventListener('keyup', e => {
+    const k = e.code;
+    if (k === 'ArrowLeft' || k === 'KeyA') keys.left = false;
+    if (k === 'ArrowRight' || k === 'KeyD') keys.right = false;
+    if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') keys.jump = false;
+  });
+
+  document.getElementById('btn-start').onclick = () => {
+    audio.ensure();
+    overlayTitle.classList.add('hidden');
+    gameState = 'playing';
+    loadStage(0);
+  };
+  document.getElementById('btn-open-stages').onclick = () => {
+    audio.ensure();
+    renderStageSelect();
+    overlayStages.classList.remove('hidden');
+  };
+  document.getElementById('btn-stages').onclick = () => {
+    audio.ensure();
+    renderStageSelect();
+    overlayStages.classList.remove('hidden');
+  };
+  document.getElementById('btn-close-stages').onclick = () => {
+    overlayStages.classList.add('hidden');
+  };
+  document.getElementById('btn-reset-progress').onclick = () => {
+    if (confirm('全ステージのクリア記録をリセットしますか？')) {
+      clearedSet.clear();
+      saveProgress();
+      renderStageSelect();
+    }
+  };
+  document.getElementById('btn-retry').onclick = () => {
+    audio.ensure();
+    overlayClear.classList.add('hidden');
+    gameState = 'playing';
+    loadStage(currentStageIdx);
+  };
+  document.getElementById('btn-next').onclick = () => {
+    audio.ensure();
+    overlayClear.classList.add('hidden');
+    gameState = 'playing';
+    loadStage(Math.min(STAGES.length - 1, currentStageIdx + 1));
+  };
+  document.getElementById('btn-clear-stages').onclick = () => {
+    overlayClear.classList.add('hidden');
+    renderStageSelect();
+    overlayStages.classList.remove('hidden');
+  };
+  document.getElementById('btn-clear-retry').onclick = () => {
+    overlayClear.classList.add('hidden');
+    gameState = 'playing';
+    loadStage(currentStageIdx);
+  };
+
+  btnBgm.onclick = () => {
+    audio.ensure();
+    const next = !audio.bgmEnabled;
+    audio.setBgm(next);
+    btnBgm.textContent = next ? 'BGM ON' : 'BGM OFF';
+    btnBgm.classList.toggle('active', next);
+    btnBgm.classList.toggle('off', !next);
+  };
+  btnSe.onclick = () => {
+    audio.ensure();
+    const next = !audio.seEnabled;
+    audio.seEnabled = next;
+    btnSe.textContent = next ? 'SE ON' : 'SE OFF';
+    btnSe.classList.toggle('active', next);
+    btnSe.classList.toggle('off', !next);
+  };
+  btnPad.onclick = () => {
+    manualPad = !manualPad;
+    touchControls.classList.toggle('show', manualPad);
+    btnPad.classList.toggle('active', manualPad);
+  };
+
+  // タッチデバイス自動表示
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    manualPad = true;
+    touchControls.classList.add('show');
+    btnPad.classList.add('active');
+  }
+
+  function bindTouch(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    const down = e => { e.preventDefault(); audio.ensure(); el.classList.add('pressed'); onDown(); };
+    const up = e => { e.preventDefault(); el.classList.remove('pressed'); onUp(); };
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+  }
+  bindTouch('t-left', () => keys.left = true, () => keys.left = false);
+  bindTouch('t-right', () => keys.right = true, () => keys.right = false);
+  bindTouch('t-jump', () => { if (!keys.jump) jumpJustPressed = true; keys.jump = true; }, () => keys.jump = false);
+  bindTouch('t-echo', () => triggerEcho(), () => {});
+
+  // 初期ロード＆ループ開始
+  loadStage(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
