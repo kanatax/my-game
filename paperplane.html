@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>風乗りの紙飛行機</title>
+<style>
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.85);
+    --text-main: #2c3e50;
+    --text-sub: #546e7a;
+    --accent: #e07a5f;
+    --accent-hover: #d1664a;
+    --gold: #d4a336;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Meiryo", sans-serif;
+    background: #87b5d9;
+    color: var(--text-main);
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* UI Overlay */
+  .hud {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    background: var(--glass-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    padding: 8px 16px;
+    box-shadow: 0 4px 16px rgba(44, 62, 80, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .pill .label {
+    font-size: 11px;
+    color: var(--text-sub);
+    font-weight: 600;
+  }
+
+  .pill .value {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .boost-bar-wrap {
+    width: 72px;
+    height: 8px;
+    background: rgba(44, 62, 80, 0.14);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .boost-bar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #5ea3c4, #e07a5f);
+    border-radius: 99px;
+    transition: width 0.08s linear;
+  }
+
+  .icon-btn {
+    pointer-events: auto;
+    background: var(--glass-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(44, 62, 80, 0.08);
+    font-size: 16px;
+    color: var(--text-main);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.92);
+    transform: translateY(-1px);
+  }
+
+  /* Screens */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 20;
+    background: rgba(235, 242, 248, 0.22);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 0.25s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 24px;
+    padding: 28px 32px;
+    max-width: 460px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 18px 48px rgba(44, 62, 80, 0.14);
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    letter-spacing: 0.04em;
+    color: #2c3e50;
+  }
+
+  .subtitle {
+    margin: 0 0 22px;
+    font-size: 14px;
+    color: var(--text-sub);
+    line-height: 1.6;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 14px 36px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(224, 122, 95, 0.35);
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(224, 122, 95, 0.42);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .btn-secondary {
+    background: rgba(44, 62, 80, 0.08);
+    color: var(--text-main);
+    border: 1px solid rgba(44, 62, 80, 0.12);
+    border-radius: 999px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .btn-secondary:hover {
+    background: rgba(44, 62, 80, 0.14);
+  }
+
+  .controls-hint {
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--text-sub);
+    background: rgba(44, 62, 80, 0.05);
+    padding: 10px 14px;
+    border-radius: 12px;
+    line-height: 1.6;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 18px 0;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(44, 62, 80, 0.08);
+    border-radius: 14px;
+    padding: 10px 8px;
+  }
+
+  .stat-box .s-label {
+    font-size: 11px;
+    color: var(--text-sub);
+    margin-bottom: 4px;
+  }
+
+  .stat-box .s-val {
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shop-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 14px 0 20px;
+    text-align: left;
+  }
+
+  .shop-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(44, 62, 80, 0.1);
+    border-radius: 14px;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .shop-info .s-name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .shop-info .s-desc {
+    font-size: 11px;
+    color: var(--text-sub);
+  }
+
+  .shop-buy {
+    background: #3d7b99;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+
+  .shop-buy:hover:not(:disabled) {
+    background: #31657e;
+  }
+
+  .shop-buy:disabled {
+    background: #b0bec5;
+    cursor: default;
+  }
+
+  .actions-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 520px) {
+    .hud {
+      top: 10px;
+      left: 10px;
+      right: 10px;
+    }
+    .pill {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .pill .value {
+      font-size: 14px;
+    }
+    .card {
+      padding: 22px 18px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div class="hud" id="hud" style="display: none;">
+  <div class="hud-group">
+    <div class="pill">
+      <span class="label">距離</span>
+      <span class="value" id="hudDist">0 m</span>
+    </div>
+    <div class="pill">
+      <span class="label">風のかけら</span>
+      <span class="value" id="hudShards" style="color: var(--gold);">0</span>
+    </div>
+    <div class="pill">
+      <span class="label">追い風</span>
+      <div class="boost-bar-wrap">
+        <div class="boost-bar" id="boostBar"></div>
+      </div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button class="icon-btn" id="soundBtn" title="音のオン/オフ">🔊</button>
+  </div>
+</div>
+
+<!-- Title Overlay -->
+<div class="overlay" id="titleOverlay">
+  <div class="card">
+    <h1>風乗りの紙飛行機</h1>
+    <p class="subtitle">
+      上昇気流と追い風をつかまえて、<br>
+      移り変わる空の彼方まで遠く滑空しよう。
+    </p>
+    <div class="actions-row" style="margin-bottom: 12px;">
+      <button class="btn-primary" id="startBtn">空へ飛ばす</button>
+    </div>
+    <div style="font-size: 12px; color: var(--text-sub); margin-bottom: 10px;">
+      最高記録: <strong id="titleBest">0 m</strong> ／ 所持かけら: <strong id="titleShards" style="color: var(--gold);">0</strong>
+    </div>
+    <div class="controls-hint">
+      <strong>操作方法</strong><br>
+      長押し（マウス / タッチ / スペースキー）：機首を上げて上昇<br>
+      離す：ゆるやかに降下して加速
+    </div>
+  </div>
+</div>
+
+<!-- Result & Upgrade Overlay -->
+<div class="overlay hidden" id="resultOverlay">
+  <div class="card">
+    <h1 style="font-size: 22px; margin-bottom: 4px;">着地しました</h1>
+    <div style="font-size: 12px; color: var(--text-sub);" id="newRecordBadge"></div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="s-label">飛行距離</div>
+        <div class="s-val" id="resDist">0 m</div>
+      </div>
+      <div class="stat-box">
+        <div class="s-label">最高記録</div>
+        <div class="s-val" id="resBest">0 m</div>
+      </div>
+      <div class="stat-box">
+        <div class="s-label">獲得かけら</div>
+        <div class="s-val" id="resShards" style="color: var(--gold);">+0</div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 700; text-align: left; display: flex; justify-content: space-between; align-items: center;">
+      <span>紙飛行機の調整</span>
+      <span style="font-size: 12px; color: var(--gold);">所持: <span id="shopShards">0</span></span>
+    </div>
+
+    <div class="shop-list" id="shopList"></div>
+
+    <div class="actions-row">
+      <button class="btn-primary" id="retryBtn">もう一度飛ばす</button>
+      <button class="btn-secondary" id="toTitleBtn">タイトル</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const hud = document.getElementById('hud');
+  const hudDist = document.getElementById('hudDist');
+  const hudShards = document.getElementById('hudShards');
+  const boostBar = document.getElementById('boostBar');
+  const soundBtn = document.getElementById('soundBtn');
+
+  const titleOverlay = document.getElementById('titleOverlay');
+  const titleBest = document.getElementById('titleBest');
+  const titleShards = document.getElementById('titleShards');
+  const startBtn = document.getElementById('startBtn');
+
+  const resultOverlay = document.getElementById('resultOverlay');
+  const newRecordBadge = document.getElementById('newRecordBadge');
+  const resDist = document.getElementById('resDist');
+  const resBest = document.getElementById('resBest');
+  const resShards = document.getElementById('resShards');
+  const shopShards = document.getElementById('shopShards');
+  const shopList = document.getElementById('shopList');
+  const retryBtn = document.getElementById('retryBtn');
+  const toTitleBtn = document.getElementById('toTitleBtn');
+
+  // Persistent Save Data
+  const SAVE_KEY = 'paper_plane_wind_save_v1';
+  const defaultSave = {
+    bestDist: 0,
+    shards: 0,
+    sound: true,
+    upgrades: {
+      lift: 0,     // 翼の揚力（落ちにくくなる）
+      launch: 0,   // 初速と追い風パワー
+      magnet: 0    // 風のかけら吸引範囲
+    }
+  };
+
+  let save = loadSave();
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return structuredClone(defaultSave);
+      const parsed = JSON.parse(raw);
+      return {
+        bestDist: Number(parsed.bestDist) || 0,
+        shards: Number(parsed.shards) || 0,
+        sound: parsed.sound !== false,
+        upgrades: {
+          lift: Number(parsed.upgrades?.lift) || 0,
+          launch: Number(parsed.upgrades?.launch) || 0,
+          magnet: Number(parsed.upgrades?.magnet) || 0
+        }
+      };
+    } catch {
+      return structuredClone(defaultSave);
+    }
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Web Audio API (gentle acoustic tones)
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!save.sound) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, endFreq, duration, type = 'sine', vol = 0.08) {
+    if (!save.sound || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playShardSound() {
+    playTone(587.33, 880, 0.14, 'triangle', 0.07);
+  }
+
+  function playBoostSound() {
+    playTone(260, 520, 0.28, 'sine', 0.08);
+  }
+
+  function playLandSound() {
+    playTone(180, 90, 0.22, 'triangle', 0.09);
+  }
+
+  function playLaunchSound() {
+    playTone(320, 640, 0.26, 'sine', 0.07);
+  }
+
+  function updateSoundIcon() {
+    soundBtn.textContent = save.sound ? '🔊' : '🔇';
+  }
+  updateSoundIcon();
+
+  soundBtn.addEventListener('click', () => {
+    save.sound = !save.sound;
+    persistSave();
+    updateSoundIcon();
+    if (save.sound) ensureAudio();
+  });
+
+  // Canvas Resize
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let groundY = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    groundY = height - Math.max(68, height * 0.12);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Game State
+  let mode = 'title'; // 'title' | 'playing' | 'result'
+  let isHolding = false;
+  let lastTime = 0;
+
+  // World & Player
+  let cameraX = 0;
+  let worldTime = 0;
+  let distance = 0;
+  let runShards = 0;
+  let boostEnergy = 1;
+  let shakeTime = 0;
+
+  const plane = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    trail: []
+  };
+
+  let clouds = [];
+  let shards = [];
+  let rings = [];
+  let thermals = [];
+  let particles = [];
+  let birds = [];
+
+  let nextSpawnX = 0;
+
+  // Upgrades definition
+  const UPGRADES = [
+    {
+      key: 'lift',
+      name: '翼のしなり',
+      desc: '滑空の揚力アップ（落ちにくくなる）',
+      max: 5,
+      cost: (lv) => 12 + lv * 16
+    },
+    {
+      key: 'launch',
+      name: '折りの鋭さ',
+      desc: '初速と追い風リングの加速アップ',
+      max: 5,
+      cost: (lv) => 15 + lv * 18
+    },
+    {
+      key: 'magnet',
+      name: '風の引き寄せ',
+      desc: '近くのかけらを集めやすくなる',
+      max: 5,
+      cost: (lv) => 10 + lv * 14
+    }
+  ];
+
+  // Input Handling
+  function setHolding(state) {
+    isHolding = state;
+    if (state) ensureAudio();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (mode === 'playing') setHolding(true);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      setHolding(false);
+    }
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode === 'playing') {
+      e.preventDefault();
+      setHolding(true);
+    }
+  });
+  window.addEventListener('pointerup', () => setHolding(false));
+  window.addEventListener('pointercancel', () => setHolding(false));
+
+  // Color Utilities for Sky Cycle
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function lerpColor(c1, c2, t) {
+    return [
+      Math.round(lerp(c1[0], c2[0], t)),
+      Math.round(lerp(c1[1], c2[1], t)),
+      Math.round(lerp(c1[2], c2[2], t))
+    ];
+  }
+
+  function rgb(c) {
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  }
+
+  // Morning -> Noon -> Sunset -> Dusk
+  const SKY_PALETTES = [
+    { top: [92, 152, 206], mid: [176, 212, 232], bot: [244, 232, 210], hill1: [118, 156, 150], hill2: [90, 128, 118], ground: [130, 168, 108], sun: [255, 245, 214] },
+    { top: [64, 134, 198], mid: [152, 202, 232], bot: [232, 242, 245], hill1: [108, 152, 140], hill2: [78, 122, 108], ground: [118, 162, 98], sun: [255, 250, 224] },
+    { top: [108, 118, 168], mid: [224, 158, 128], bot: [248, 208, 160], hill1: [128, 116, 132], hill2: [96, 92, 110], ground: [136, 130, 92], sun: [255, 214, 152] },
+    { top: [62, 78, 118], mid: [128, 126, 162], bot: [212, 162, 148], hill1: [76, 86, 112], hill2: [56, 68, 92], ground: [86, 102, 96], sun: [246, 204, 178] }
+  ];
+
+  function getSkyPalette() {
+    // Cycle slowly with distance (every ~1200m)
+    const phase = ((distance / 420) % SKY_PALETTES.length + SKY_PALETTES.length) % SKY_PALETTES.length;
+    const i0 = Math.floor(phase);
+    const i1 = (i0 + 1) % SKY_PALETTES.length;
+    const t = phase - i0;
+    const p0 = SKY_PALETTES[i0];
+    const p1 = SKY_PALETTES[i1];
+    return {
+      top: lerpColor(p0.top, p1.top, t),
+      mid: lerpColor(p0.mid, p1.mid, t),
+      bot: lerpColor(p0.bot, p1.bot, t),
+      hill1: lerpColor(p0.hill1, p1.hill1, t),
+      hill2: lerpColor(p0.hill2, p1.hill2, t),
+      ground: lerpColor(p0.ground, p1.ground, t),
+      sun: lerpColor(p0.sun, p1.sun, t)
+    };
+  }
+
+  // Initialization
+  function initDecor() {
+    clouds = [];
+    for (let i = 0; i < 12; i++) {
+      clouds.push({
+        x: Math.random() * (width + 600),
+        y: 40 + Math.random() * (groundY * 0.55),
+        scale: 0.55 + Math.random() * 0.9,
+        speed: 0.12 + Math.random() * 0.18,
+        alpha: 0.45 + Math.random() * 0.35
+      });
+    }
+    birds = [];
+    for (let i = 0; i < 5; i++) {
+      birds.push({
+        x: Math.random() * width,
+        y: 80 + Math.random() * (groundY * 0.4),
+        speed: 30 + Math.random() * 30,
+        wing: Math.random() * Math.PI * 2,
+        scale: 0.6 + Math.random() * 0.5
+      });
+    }
+  }
+  initDecor();
+
+  function updateTitleUI() {
+    titleBest.textContent = `${Math.floor(save.bestDist)} m`;
+    titleShards.textContent = save.shards;
+  }
+  updateTitleUI();
+
+  function startGame() {
+    ensureAudio();
+    playLaunchSound();
+
+    mode = 'playing';
+    isHolding = false;
+    titleOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    hud.style.display = 'flex';
+
+    cameraX = 0;
+    distance = 0;
+    runShards = 0;
+    boostEnergy = 1;
+    shakeTime = 0;
+
+    const launchBonus = save.upgrades.launch * 42;
+    plane.x = 0;
+    plane.y = groundY - Math.min(240, height * 0.42);
+    plane.vx = 360 + launchBonus;
+    plane.vy = -45;
+    plane.angle = -0.12;
+    plane.trail = [];
+
+    shards = [];
+    rings = [];
+    thermals = [];
+    particles = [];
+    nextSpawnX = 480;
+
+    // Pre-spawn ahead
+    for (let i = 0; i < 6; i++) spawnSegment();
+  }
+
+  function spawnSegment() {
+    const gap = 360 + Math.random() * 200;
+    const baseX = nextSpawnX;
+    nextSpawnX += gap;
+
+    // Shards arc
+    if (Math.random() < 0.82) {
+      const arcY = 90 + Math.random() * (groundY - 210);
+      const count = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        shards.push({
+          x: baseX + i * 48,
+          y: arcY + Math.sin(i * 0.85) * 34,
+          collected: false,
+          bob: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // Wind boost ring
+    if (Math.random() < 0.58) {
+      rings.push({
+        x: baseX + 120 + Math.random() * 140,
+        y: 100 + Math.random() * (groundY - 210),
+        used: false,
+        pulse: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Thermal updraft
+    if (Math.random() < 0.46) {
+      thermals.push({
+        x: baseX + 60 + Math.random() * 200,
+        width: 90 + Math.random() * 60,
+        strength: 260 + Math.random() * 110,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function spawnParticles(x, y, color, count, speed = 90) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 20,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
+        size: 2.5 + Math.random() * 3.5,
+        color
+      });
+    }
+  }
+
+  function endRun() {
+    mode = 'result';
+    isHolding = false;
+    playLandSound();
+    hud.style.display = 'none';
+
+    const distInt = Math.floor(distance);
+    const isNew = distInt > save.bestDist;
+    if (isNew) save.bestDist = distInt;
+    save.shards += runShards;
+    persistSave();
+
+    resDist.textContent = `${distInt} m`;
+    resBest.textContent = `${Math.floor(save.bestDist)} m`;
+    resShards.textContent = `+${runShards}`;
+    newRecordBadge.textContent = isNew ? '🎉 新記録を達成しました！' : '';
+
+    renderShop();
+    resultOverlay.classList.remove('hidden');
+  }
+
+  function renderShop() {
+    shopShards.textContent = save.shards;
+    shopList.innerHTML = '';
+
+    UPGRADES.forEach((u) => {
+      const lv = save.upgrades[u.key] || 0;
+      const maxed = lv >= u.max;
+      const price = u.cost(lv);
+
+      const item = document.createElement('div');
+      item.className = 'shop-item';
+      item.innerHTML = `
+        <div class="shop-info">
+          <div class="s-name">${u.name} <span style="color:#546e7a; font-size:12px;">Lv.${lv}/${u.max}</span></div>
+          <div class="s-desc">${u.desc}</div>
+        </div>
+        <button class="shop-buy" ${maxed || save.shards < price ? 'disabled' : ''}>
+          ${maxed ? '最大' : `強化 ${price}`}
+        </button>
+      `;
+
+      const btn = item.querySelector('button');
+      btn.addEventListener('click', () => {
+        if (lv >= u.max || save.shards < price) return;
+        save.shards -= price;
+        save.upgrades[u.key] = lv + 1;
+        persistSave();
+        ensureAudio();
+        playShardSound();
+        renderShop();
+        updateTitleUI();
+      });
+
+      shopList.appendChild(item);
+    });
+  }
+
+  startBtn.addEventListener('click', startGame);
+  retryBtn.addEventListener('click', startGame);
+  toTitleBtn.addEventListener('click', () => {
+    mode = 'title';
+    resultOverlay.classList.add('hidden');
+    updateTitleUI();
+    titleOverlay.classList.remove('hidden');
+  });
+
+  // Update Loop
+  function update(dt) {
+    worldTime += dt;
+
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Move decorative birds
+    birds.forEach((b) => {
+      b.x -= b.speed * dt * (mode === 'playing' ? 1.5 : 0.7);
+      b.wing += dt * 5.2;
+      if (b.x < -60) {
+        b.x = width + 60 + Math.random() * 140;
+        b.y = 60 + Math.random() * (groundY * 0.42);
+      }
+    });
+
+    if (mode !== 'playing') {
+      // Gentle idle glide on title screen
+      cameraX += 70 * dt;
+      return;
+    }
+
+    const liftLv = save.upgrades.lift;
+    const launchLv = save.upgrades.launch;
+    const magnetLv = save.upgrades.magnet;
+
+    // Flight Physics (glider style)
+    const gravity = 290 - liftLv * 22;
+    const targetAngle = isHolding ? -0.44 : 0.28;
+    const turnRate = isHolding ? 4.2 : 3.2;
+    plane.angle += (targetAngle - plane.angle) * Math.min(1, turnRate * dt);
+
+    // Dive builds speed; climbing trades speed for altitude
+    const speedChange = Math.sin(plane.angle) * 260;
+    plane.vx += speedChange * dt;
+
+    // Air drag (lighter when diving)
+    const drag = (isHolding ? 0.22 : 0.085) - liftLv * 0.008;
+    plane.vx -= plane.vx * drag * dt;
+
+    // Minimum stall speed
+    plane.vx = Math.max(150, Math.min(680, plane.vx));
+
+    // Vertical velocity influenced by glide angle & gravity
+    const glideLift = -Math.sin(plane.angle) * plane.vx * 0.92;
+    plane.vy = lerp(plane.vy, glideLift + gravity * 0.36, Math.min(1, dt * 4.5));
+
+    // Thermal updrafts
+    let inThermal = false;
+    thermals.forEach((th) => {
+      const dx = Math.abs(plane.x - th.x);
+      if (dx < th.width * 0.55) {
+        plane.vy -= th.strength * dt * 2.2;
+        boostEnergy = Math.min(1, boostEnergy + dt * 0.45);
+        inThermal = true;
+      }
+    });
+
+    // Apply position
+    plane.x += plane.vx * dt;
+    plane.y += plane.vy * dt;
+
+    // Soft ceiling
+    if (plane.y < 36) {
+      plane.y = 36;
+      if (plane.vy < 0) plane.vy = 0;
+    }
+
+    // Distance & Camera
+    distance = Math.max(distance, plane.x / 20);
+    cameraX = plane.x - Math.min(200, width * 0.24);
+
+    // Trail
+    plane.trail.push({ x: plane.x, y: plane.y, inThermal });
+    if (plane.trail.length > 26) plane.trail.shift();
+
+    // Spawn ahead
+    while (nextSpawnX < plane.x + width + 400) {
+      spawnSegment();
+    }
+
+    // Collect Shards
+    const magnetRange = 54 + magnetLv * 28;
+    shards.forEach((s) => {
+      if (s.collected) return;
+      s.bob += dt * 4;
+      const dx = plane.x - s.x;
+      const dy = plane.y - s.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < magnetRange && dist > 1) {
+        const pull = (1 - dist / magnetRange) * 420;
+        s.x += (dx / dist) * pull * dt;
+        s.y += (dy / dist) * pull * dt;
+      }
+
+      if (dist < 28) {
+        s.collected = true;
+        runShards += 1;
+        boostEnergy = Math.min(1, boostEnergy + 0.12);
+        playShardSound();
+        spawnParticles(s.x, s.y, '#f2c96b', 7, 100);
+      }
+    });
+
+    // Wind Boost Rings
+    rings.forEach((r) => {
+      r.pulse += dt * 3;
+      if (r.used) return;
+      const dx = plane.x - r.x;
+      const dy = plane.y - r.y;
+      if (Math.abs(dx) < 30 && Math.abs(dy) < 56) {
+        r.used = true;
+        plane.vx = Math.min(720, plane.vx + 170 + launchLv * 26);
+        plane.vy -= 95;
+        boostEnergy = 1;
+        shakeTime = 0.16;
+        playBoostSound();
+        spawnParticles(r.x, r.y, '#ffffff', 14, 150);
+      }
+    });
+
+    // Update particles
+    particles.forEach((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+    });
+    particles = particles.filter((p) => p.life > 0);
+
+    // Cleanup behind camera
+    const cutoff = cameraX - 260;
+    shards = shards.filter((s) => s.x > cutoff && !s.collected);
+    rings = rings.filter((r) => r.x > cutoff);
+    thermals = thermals.filter((t) => t.x + t.width > cutoff);
+
+    // Decay boost meter smoothly
+    boostEnergy = Math.max(0, boostEnergy - dt * 0.12);
+
+    // HUD Update
+    hudDist.textContent = `${Math.floor(distance)} m`;
+    hudShards.textContent = runShards;
+    boostBar.style.width = `${Math.round(Math.min(1, (plane.vx - 150) / 480) * 100)}%`;
+
+    // Ground landing
+    if (plane.y >= groundY - 12) {
+      plane.y = groundY - 12;
+      spawnParticles(plane.x, groundY - 4, '#d9d2c5', 14, 110);
+      endRun();
+    }
+  }
+
+  // Drawing Helpers
+  function drawCloud(x, y, scale, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.arc(24, -10, 32, 0, Math.PI * 2);
+    ctx.arc(54, -2, 24, 0, Math.PI * 2);
+    ctx.arc(26, 8, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHillLayer(scrollFactor, baseHeight, amp, freq, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    const step = 36;
+    for (let sx = 0; sx <= width + step; sx += step) {
+      const wx = sx + cameraX * scrollFactor;
+      const hy = groundY - baseHeight - Math.sin(wx * freq) * amp - Math.cos(wx * freq * 0.45) * (amp * 0.55);
+      ctx.lineTo(sx, hy);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawPaperPlane(x, y, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Subtle soft shadow
+    ctx.fillStyle = 'rgba(44, 62, 80, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(24, 6);
+    ctx.lineTo(-18, -6);
+    ctx.lineTo(-12, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower fold (cool cream)
+    ctx.fillStyle = '#dde5e9';
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    ctx.lineTo(-18, 8);
+    ctx.lineTo(-12, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner keel (darker shadow fold)
+    ctx.fillStyle = '#bccad1';
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    ctx.lineTo(-12, 2);
+    ctx.lineTo(-15, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main upper wing (crisp warm white)
+    ctx.fillStyle = '#fdfbf7';
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    ctx.lineTo(-20, -11);
+    ctx.lineTo(-12, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Accent stripe (warm terracotta)
+    ctx.strokeStyle = '#e07a5f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(14, -2);
+    ctx.lineTo(-14, -7);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function draw() {
+    const pal = getSkyPalette();
+
+    ctx.save();
+    if (shakeTime > 0) {
+      const s = shakeTime * 22;
+      ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+    }
+
+    // Sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, rgb(pal.top));
+    skyGrad.addColorStop(0.58, rgb(pal.mid));
+    skyGrad.addColorStop(1, rgb(pal.bot));
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Sun / soft glow
+    const sunX = width * 0.78;
+    const sunY = height * 0.22;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 110);
+    sunGlow.addColorStop(0, `rgba(${pal.sun[0]},${pal.sun[1]},${pal.sun[2]},0.95)`);
+    sunGlow.addColorStop(0.35, `rgba(${pal.sun[0]},${pal.sun[1]},${pal.sun[2]},0.35)`);
+    sunGlow.addColorStop(1, `rgba(${pal.sun[0]},${pal.sun[1]},${pal.sun[2]},0)`);
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clouds (parallax)
+    clouds.forEach((c) => {
+      let cx = (c.x - cameraX * c.speed) % (width + 420);
+      if (cx < -200) cx += width + 420;
+      drawCloud(cx, c.y, c.scale, c.alpha);
+    });
+
+    // Distant birds
+    ctx.strokeStyle = 'rgba(44, 62, 80, 0.35)';
+    ctx.lineWidth = 1.6;
+    birds.forEach((b) => {
+      const flap = Math.sin(b.wing) * 5 * b.scale;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 9 * b.scale, b.y + flap);
+      ctx.quadraticCurveTo(b.x - 4 * b.scale, b.y - 4 * b.scale, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + 4 * b.scale, b.y - 4 * b.scale, b.x + 9 * b.scale, b.y + flap);
+      ctx.stroke();
+    });
+
+    // Parallax Hills
+    drawHillLayer(0.14, 92, 42, 0.0022, rgb(pal.hill1));
+    drawHillLayer(0.32, 42, 28, 0.0036, rgb(pal.hill2));
+
+    // Ground meadow
+    ctx.fillStyle = rgb(pal.ground);
+    ctx.fillRect(0, groundY, width, height - groundY);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, groundY, width, 4);
+
+    // Thermals (soft rising air columns)
+    thermals.forEach((th) => {
+      const sx = th.x - cameraX;
+      if (sx < -th.width || sx > width + th.width) return;
+
+      const grad = ctx.createLinearGradient(sx, groundY, sx, 60);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx - th.width * 0.5, 60, th.width, groundY - 60);
+
+      // Animated wind streaks
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i++) {
+        const lx = sx + i * (th.width * 0.24);
+        const offset = ((worldTime * 110 + th.phase * 40 + i * 70) % (groundY - 120));
+        const ly = groundY - offset;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx, ly - 32);
+        ctx.stroke();
+      }
+    });
+
+    // Boost Rings
+    rings.forEach((r) => {
+      const sx = r.x - cameraX;
+      if (sx < -80 || sx > width + 80) return;
+
+      ctx.save();
+      ctx.translate(sx, r.y);
+      const scale = r.used ? 1.15 : 1 + Math.sin(r.pulse) * 0.04;
+      ctx.scale(scale, scale);
+
+      ctx.strokeStyle = r.used ? 'rgba(255, 255, 255, 0.35)' : 'rgba(224, 122, 95, 0.9)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = r.used ? 'rgba(255,255,255,0.2)' : 'rgba(255, 250, 240, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Wind Shards
+    shards.forEach((s) => {
+      if (s.collected) return;
+      const sx = s.x - cameraX;
+      if (sx < -40 || sx > width + 40) return;
+      const sy = s.y + Math.sin(s.bob) * 4;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.sin(s.bob * 0.6) * 0.25);
+      ctx.fillStyle = '#f2c96b';
+      ctx.strokeStyle = '#d49d2a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(0, 2);
+      ctx.lineTo(-3, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Plane trail
+    if (plane.trail.length > 2 && mode === 'playing') {
+      ctx.lineCap = 'round';
+      for (let i = 1; i < plane.trail.length; i++) {
+        const p0 = plane.trail[i - 1];
+        const p1 = plane.trail[i];
+        const alpha = (i / plane.trail.length) * 0.55;
+        ctx.strokeStyle = p1.inThermal
+          ? `rgba(255, 250, 230, ${alpha * 1.2})`
+          : `rgba(255, 255, 255, ${alpha})`;
+        ctx.lineWidth = (i / plane.trail.length) * 5;
+        ctx.beginPath();
+        ctx.moveTo(p0.x - cameraX, p0.y);
+        ctx.lineTo(p1.x - cameraX, p1.y);
+        ctx.stroke();
+      }
+    }
+
+    // Plane
+    if (mode === 'playing') {
+      drawPaperPlane(plane.x - cameraX, plane.y, plane.angle);
+    } else if (mode === 'title') {
+      const demoY = groundY * 0.36 + Math.sin(worldTime * 2) * 18;
+      drawPaperPlane(width * 0.24, demoY, Math.cos(worldTime * 2) * 0.08 - 0.05);
+    }
+
+    // Particles
+    particles.forEach((p) => {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x - cameraX, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const dt = Math.min(0.05, (ts - lastTime) / 1000);
+    lastTime = ts;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
