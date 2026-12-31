@@ -1072,7 +1072,7 @@
     const liftLv = save.upgrades.lift;
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
-    const maxSpeed = 680 + launchLv * 22;
+    const maxSpeed = 680 + launchLv * 24;
 
     // Combo decay
     if (comboTimer > 0) {
@@ -1094,19 +1094,19 @@
 
     const drag = Math.max(0.03, (isHolding ? 0.16 : 0.055) - liftLv * 0.008);
     plane.vx -= plane.vx * drag * dt;
-    plane.vx = Math.max(130, Math.min(maxSpeed, plane.vx));
+    plane.vx = Math.max(130, Math.min(maxSpeed + 85, plane.vx));
 
     const speedFactor = Math.max(0.32, Math.min(1.15, (plane.vx - 90) / 220));
     const glideLift = Math.sin(plane.angle) * plane.vx * 1.05 * speedFactor;
     plane.vy = lerp(plane.vy, glideLift + gravity * 0.36, Math.min(1, dt * 5.2));
 
-    // Thermal updrafts
+    // Thermal updrafts (上昇気流でも少しスピードアップ)
     let inThermal = false;
     thermals.forEach((th) => {
       const dx = Math.abs(plane.x - th.x);
       if (dx < th.width * 0.55) {
         plane.vy -= th.strength * dt * 2.1;
-        plane.vx = Math.min(maxSpeed, plane.vx + 22 * dt);
+        plane.vx = Math.min(maxSpeed + 40, plane.vx + 58 * dt);
         inThermal = true;
       }
     });
@@ -1165,7 +1165,7 @@
       }
     });
 
-    // Wind Boost Rings
+    // Wind Boost Rings (追い風リング通過でしっかり加速)
     rings.forEach((r) => {
       r.pulse += dt * 3;
       if (r.used) return;
@@ -1178,12 +1178,12 @@
         const bonusShards = Math.min(ringCombo, 5);
         runShards += bonusShards;
 
-        plane.vx = Math.min(maxSpeed + 40, plane.vx + 165 + launchLv * 26);
-        plane.vy -= 85;
-        shakeTime = 0.14;
+        plane.vx = Math.min(maxSpeed + 85, plane.vx + 210 + launchLv * 28);
+        plane.vy -= 90;
+        shakeTime = 0.16;
         playBoostSound(ringCombo);
-        spawnParticles(r.x, r.y, '#ffffff', 14, 150);
-        addFloatText(r.x, r.y - 30, `追い風 x${ringCombo} (+${bonusShards})`, '#e07a5f');
+        spawnParticles(r.x, r.y, '#ffffff', 18, 175);
+        addFloatText(r.x, r.y - 30, `加速！ x${ringCombo} (+${bonusShards})`, '#e07a5f');
 
         comboText.textContent = `リング x${ringCombo}`;
         comboPill.classList.add('active');
