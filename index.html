@@ -111,10 +111,10 @@
       color: #546e7a;
     }
 
-    /* 画面幅に合わせてカードの列数を自動調整 */
+    /* PCは3列にして自動で2行目へ折り返す */
     .game-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: clamp(14px, 1.8vw, 24px);
       margin-bottom: clamp(20px, 2.5vw, 32px);
     }
@@ -276,10 +276,14 @@
       padding: 14px 16px 24px;
     }
 
-    /* タブレット（幅1024px以下）：広告を下に配置 */
+    /* タブレット（幅1024px以下）：広告を下に配置、ゲームは2列 */
     @media (max-width: 1024px) {
       .page-layout {
         flex-direction: column-reverse;
+      }
+
+      .game-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
       .ad-sidebar {
