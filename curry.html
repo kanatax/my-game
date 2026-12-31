@@ -269,7 +269,7 @@
       <h1>100%滑るカレー運び</h1>
       <p>極限まで磨かれた真鍮トレーに、熱々カレーとお冷を乗せて<br>100m先のテーブルまでお届けしましょう。<br>ギミックはすべて固定パターン。覚えて耐え抜けばクリアです。</p>
       <button class="primary-btn" id="startBtn">配膳をはじめる</button>
-      <div class="hint">操作：A / D ・ ← / → キー、マウス移動、画面左右ドラッグ</div>
+      <div class="hint">操作：A / D ・ ← / → キー（スマホは左右ドラッグ）</div>
     </div>
   </div>
 
@@ -476,8 +476,8 @@
   bestVal.textContent = `${best.toFixed(1)}m`;
 
   const keys = { left: false, right: false };
-  let pointerTargetAngle = null;
-  let isDragging = false;
+  let touchTargetAngle = null;
+  let isTouching = false;
 
   let dist = 0;
   let goalDist = 100;
@@ -590,6 +590,7 @@
     waxTimer = 0;
     rushSide = 0;
     rushWarnTimer = 0;
+    touchTargetAngle = null;
     fired.clear();
     events = cfg.events;
     shards = [];
@@ -688,7 +689,7 @@
     }
   }
 
-  // Controls
+  // Controls: Keyboard primary on PC; touch drag only on mobile/touch
   window.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
@@ -698,16 +699,26 @@
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
   });
 
-  function updatePointer(clientX) {
+  function updateTouch(clientX) {
     const ratio = (clientX - W / 2) / (Math.min(W, 560) * 0.5);
-    pointerTargetAngle = Math.max(-0.5, Math.min(0.5, ratio * 0.5));
+    touchTargetAngle = Math.max(-0.5, Math.min(0.5, ratio * 0.5));
   }
-  canvas.addEventListener('pointerdown', e => { isDragging = true; updatePointer(e.clientX); });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') {
+      isTouching = true;
+      updateTouch(e.clientX);
+    }
+  });
   window.addEventListener('pointermove', e => {
     if (state !== 'play') return;
-    if (e.pointerType === 'mouse' || isDragging) updatePointer(e.clientX);
+    if (e.pointerType === 'touch' && isTouching) updateTouch(e.clientX);
   });
-  window.addEventListener('pointerup', () => { isDragging = false; });
+  window.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch') {
+      isTouching = false;
+      touchTargetAngle = null;
+    }
+  });
 
   document.getElementById('startBtn').addEventListener('click', () => {
     startOverlay.classList.add('hidden');
@@ -787,19 +798,19 @@
       if (rushWarnTimer <= 0) rushSide = 0;
     }
 
-    // Tray tilt input (responsive up to 0.50 rad)
+    // Tray tilt input (Keyboard primary + slight inertia)
     const maxAngle = 0.5;
     if (keys.left || keys.right) {
-      pointerTargetAngle = null;
+      touchTargetAngle = null;
       const input = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      trayVel += input * 3.8 * dt;
-    } else if (pointerTargetAngle !== null) {
-      const diff = pointerTargetAngle - trayAngle;
-      trayVel += diff * 18.0 * dt;
+      trayVel += input * 3.1 * dt;
+    } else if (touchTargetAngle !== null) {
+      const diff = touchTargetAngle - trayAngle;
+      trayVel += diff * 8.5 * dt;
     } else {
-      trayVel += -trayAngle * 8.0 * dt;
+      trayVel += -trayAngle * 5.8 * dt;
     }
-    trayVel *= Math.pow(0.08, dt);
+    trayVel *= Math.pow(0.14, dt);
     trayAngle += trayVel * dt;
     if (trayAngle > maxAngle) { trayAngle = maxAngle; trayVel *= -0.15; }
     if (trayAngle < -maxAngle) { trayAngle = -maxAngle; trayVel *= -0.15; }
@@ -809,7 +820,7 @@
     trayBounceY += trayBounceVy * dt;
     if (trayBounceY > 0) { trayBounceY = 0; trayBounceVy *= -0.35; if (Math.abs(trayBounceVy) < 0.8) trayBounceVy = 0; }
 
-    // Item physics (smoothed gravity & stronger damping)
+    // Item physics
     const fricBase = waxTimer > 0 ? cfg.waxFriction : cfg.baseFriction;
     const gForce = Math.sin(trayAngle) * 560 * cfg.gravityMul;
     const wForce = wind * 480;
@@ -883,7 +894,7 @@
     ctx.fillStyle = '#c89b54';
     ctx.fillRect(0, wallH - 90, W, 3);
 
-    // Checkerboard perspective floor (柄の入れ替わりを廃止し、目に優しい木目調スクロールに変更)
+    // Eye-friendly floor (no flickering checkerboard)
     const floorH = H - wallH;
     const floorGrad = ctx.createLinearGradient(0, wallH, 0, H);
     if (waxTimer > 0) {
@@ -896,7 +907,6 @@
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, wallH, W, floorH);
 
-    // 奥から手前へ滑らかに流れる細い横線（目地）だけを描画
     const rows = 7;
     const scrollOffset = (dist * 0.6) % 1;
     ctx.strokeStyle = waxTimer > 0
@@ -912,7 +922,6 @@
       ctx.stroke();
     }
 
-    // 奥行きを表す縦の目地ライン
     const cols = 6;
     ctx.strokeStyle = 'rgba(212, 166, 86, 0.10)';
     for (let c = -cols; c <= cols; c++) {
@@ -1017,20 +1026,16 @@
     // Curry Plate
     ctx.save();
     ctx.translate(plate.x, -8 + plate.y);
-    // Ceramic plate
     ctx.fillStyle = '#f5ecd8';
     ctx.beginPath(); ctx.ellipse(0, 0, 68, 12, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#b99d6b';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    // Curry roux
     ctx.fillStyle = '#6f3212';
     ctx.beginPath(); ctx.ellipse(-10, -2, 46, 8, 0, 0, Math.PI * 2); ctx.fill();
-    // Rice
     ctx.fillStyle = '#fffaf0';
     ctx.beginPath(); ctx.ellipse(18, -7, 26, 11, 0, Math.PI, 0); ctx.fill();
     ctx.beginPath(); ctx.ellipse(18, -3, 28, 7, 0, 0, Math.PI * 2); ctx.fill();
-    // Steam
     const stT = performance.now() * 0.003;
     ctx.strokeStyle = 'rgba(255, 248, 232, 0.35)';
     ctx.lineWidth = 2;
@@ -1054,7 +1059,6 @@
     ctx.lineTo(14, 0); ctx.lineTo(-14, 0);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
-    // Water inside (tilts slightly opposite to tray)
     ctx.save();
     ctx.clip();
     ctx.rotate(-trayAngle * 0.8);
