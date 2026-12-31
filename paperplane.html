@@ -547,16 +547,95 @@
     }
   }
 
-  // Web Audio API
+  // Game State
+  let mode = 'title';
+  let isHolding = false;
+  let lastTime = 0;
+
+  // Web Audio API + Procedural BGM
   let audioCtx = null;
+  let bgmTimer = null;
+  let bgmStep = 0;
+  let bgmMaster = null;
+
+  // Cmaj7 -> Am7 -> Fmaj7 -> G6 (爽やかで温かみのある進行)
+  const BGM_CHORDS = [
+    { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88, 523.25] }, // Cmaj7
+    { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00] }, // Am7
+    { bass: 174.61, notes: [261.63, 329.63, 349.23, 440.00, 523.25] }, // Fmaj7
+    { bass: 196.00, notes: [246.94, 293.66, 329.63, 392.00, 493.88] }  // G6
+  ];
+  const ARP_PATTERN = [0, 2, 4, 2, 1, 3, 4, 3];
+
   function ensureAudio() {
     if (!save.sound) return;
     if (!audioCtx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) audioCtx = new AudioContext();
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+        bgmMaster = audioCtx.createGain();
+        bgmMaster.gain.value = 0.22;
+        bgmMaster.connect(audioCtx.destination);
+      }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume();
+    }
+    startBGM();
+  }
+
+  function playBgmNote(freq, start, dur, type, vol) {
+    if (!audioCtx || !bgmMaster || !save.sound) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain);
+    gain.connect(bgmMaster);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+
+  function startBGM() {
+    if (bgmTimer || !save.sound || !audioCtx) return;
+    const stepMs = 240; // ~125 BPM の8分音符
+    bgmTimer = setInterval(() => {
+      if (!save.sound || !audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const bar = Math.floor(bgmStep / 8) % BGM_CHORDS.length;
+      const beat = bgmStep % 8;
+      const chord = BGM_CHORDS[bar];
+
+      // プレイ中かそれ以外かで音量を調整
+      const targetVol = mode === 'playing' ? 0.24 : 0.11;
+      bgmMaster.gain.setTargetAtTime(targetVol, now, 0.15);
+
+      // アルペジオ
+      const noteFreq = chord.notes[ARP_PATTERN[beat]];
+      playBgmNote(noteFreq, now, mode === 'playing' ? 0.36 : 0.48, 'triangle', 0.18);
+
+      // 1拍目にベースとやさしいパッド
+      if (beat === 0) {
+        playBgmNote(chord.bass, now, 1.85, 'sine', 0.24);
+        playBgmNote(chord.notes[1], now, 1.7, 'sine', 0.07);
+        playBgmNote(chord.notes[2], now, 1.7, 'sine', 0.06);
+      }
+      // 5拍目に軽いベース
+      if (beat === 4 && mode === 'playing') {
+        playBgmNote(chord.bass * 1.5, now, 0.9, 'sine', 0.12);
+      }
+
+      bgmStep += 1;
+    }, stepMs);
+  }
+
+  function stopBGM() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
     }
   }
 
@@ -610,7 +689,11 @@
     save.sound = !save.sound;
     persistSave();
     updateSoundIcon();
-    if (save.sound) ensureAudio();
+    if (save.sound) {
+      ensureAudio();
+    } else {
+      stopBGM();
+    }
   });
 
   // Canvas Resize
@@ -631,11 +714,7 @@
   window.addEventListener('resize', resize);
   resize();
 
-  // Game State
-  let mode = 'title';
-  let isHolding = false;
-  let lastTime = 0;
-
+  let lastTimeRef = 0;
   let cameraX = 0;
   let worldTime = 0;
   let distance = 0;
