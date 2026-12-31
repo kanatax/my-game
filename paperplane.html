@@ -919,8 +919,8 @@
     // Minimum stall speed raised slightly for steadier flight
     plane.vx = Math.max(190, Math.min(680, plane.vx));
 
-    // Vertical velocity influenced by glide angle & gravity
-    const glideLift = -Math.sin(plane.angle) * plane.vx * 1.1;
+    // Vertical velocity influenced by glide angle & gravity (FIXED sign)
+    const glideLift = Math.sin(plane.angle) * plane.vx * 1.1;
     plane.vy = lerp(plane.vy, glideLift + gravity * 0.28, Math.min(1, dt * 5.5));
 
     // Thermal updrafts
