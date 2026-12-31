@@ -87,6 +87,11 @@
       line-height: 1.6;
     }
 
+    /* スマホ版で3つ目と4つ目の間に表示する広告枠（PC・タブレットでは非表示） */
+    .ad-mobile-mid {
+      display: none;
+    }
+
     .main-content {
       flex: 1;
       min-width: 0;
@@ -296,10 +301,25 @@
       }
     }
 
-    /* スマホ（幅600px以下）：ゲームを1列にして押しやすく調整 */
+    /* スマホ（幅600px以下）：ゲームを1列にして、3つ目と4つ目の間に広告を表示 */
     @media (max-width: 600px) {
       .game-grid {
         grid-template-columns: 1fr;
+      }
+
+      .ad-mobile-mid {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 120px;
+        background: rgba(255, 255, 255, 0.78);
+        border: 2px dashed #b0bec5;
+        border-radius: 14px;
+        color: #78909c;
+        font-size: 0.88rem;
+        padding: 16px;
+        text-align: center;
+        line-height: 1.6;
       }
 
       .news-item {
@@ -355,6 +375,11 @@
           </div>
           <span class="play-btn">このゲームで遊ぶ ▶</span>
         </a>
+
+        <!-- ▼ スマホ版のみ 3つ目と4つ目の間に表示される広告エリア ▼ -->
+        <div class="ad-mobile-mid">
+          <span>広告表示エリア（スマホ用）<br>（あとで広告コードを貼る場所）</span>
+        </div>
 
         <a href="blacksmith.html" class="game-card" data-preview="blacksmith.html">
           <div>
