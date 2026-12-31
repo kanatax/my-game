@@ -371,7 +371,7 @@
     </div>
     <div class="controls-hint">
       <strong>操作方法</strong><br>
-      長押し（マウス / タッチ / スペースキー）：機首を上げて上昇<br>
+      長押し（マウス / タッチ / スペース / ↑ / W）：機首を上げて上昇<br>
       離す：ゆるやかに降下して加速
     </div>
   </div>
@@ -737,8 +737,8 @@
     const launchBonus = save.upgrades.launch * 42;
     plane.x = 0;
     plane.y = groundY - Math.min(240, height * 0.42);
-    plane.vx = 360 + launchBonus;
-    plane.vy = -45;
+    plane.vx = 380 + launchBonus;
+    plane.vy = -50;
     plane.angle = -0.12;
     plane.trail = [];
 
@@ -902,26 +902,26 @@
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
 
-    // Flight Physics (glider style)
-    const gravity = 290 - liftLv * 22;
-    const targetAngle = isHolding ? -0.44 : 0.28;
-    const turnRate = isHolding ? 4.2 : 3.2;
+    // Flight Physics (tuned for responsive climb & gentle glide)
+    const gravity = Math.max(70, 180 - liftLv * 18);
+    const targetAngle = isHolding ? -0.52 : 0.24;
+    const turnRate = isHolding ? 5.2 : 3.2;
     plane.angle += (targetAngle - plane.angle) * Math.min(1, turnRate * dt);
 
-    // Dive builds speed; climbing trades speed for altitude
-    const speedChange = Math.sin(plane.angle) * 260;
+    // Dive builds speed; climbing gently trades speed for altitude
+    const speedChange = Math.sin(plane.angle) * 240;
     plane.vx += speedChange * dt;
 
-    // Air drag (lighter when diving)
-    const drag = (isHolding ? 0.22 : 0.085) - liftLv * 0.008;
+    // Lighter air drag so holding up doesn't stall easily
+    const drag = Math.max(0.02, (isHolding ? 0.09 : 0.05) - liftLv * 0.006);
     plane.vx -= plane.vx * drag * dt;
 
-    // Minimum stall speed
-    plane.vx = Math.max(150, Math.min(680, plane.vx));
+    // Minimum stall speed raised slightly for steadier flight
+    plane.vx = Math.max(190, Math.min(680, plane.vx));
 
     // Vertical velocity influenced by glide angle & gravity
-    const glideLift = -Math.sin(plane.angle) * plane.vx * 0.92;
-    plane.vy = lerp(plane.vy, glideLift + gravity * 0.36, Math.min(1, dt * 4.5));
+    const glideLift = -Math.sin(plane.angle) * plane.vx * 1.1;
+    plane.vy = lerp(plane.vy, glideLift + gravity * 0.28, Math.min(1, dt * 5.5));
 
     // Thermal updrafts
     let inThermal = false;
@@ -1019,7 +1019,7 @@
     // HUD Update
     hudDist.textContent = `${Math.floor(distance)} m`;
     hudShards.textContent = runShards;
-    boostBar.style.width = `${Math.round(Math.min(1, (plane.vx - 150) / 480) * 100)}%`;
+    boostBar.style.width = `${Math.round(Math.min(1, (plane.vx - 190) / 440) * 100)}%`;
 
     // Ground landing
     if (plane.y >= groundY - 12) {
