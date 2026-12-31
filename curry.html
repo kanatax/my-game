@@ -883,35 +883,45 @@
     ctx.fillStyle = '#c89b54';
     ctx.fillRect(0, wallH - 90, W, 3);
 
-    // Checkerboard perspective floor
+    // Checkerboard perspective floor (柄の入れ替わりを廃止し、目に優しい木目調スクロールに変更)
     const floorH = H - wallH;
-    const rows = 8;
-    const scroll = (dist * 1.4) % 2;
-    for (let r = 0; r < rows; r++) {
-      const t0 = Math.pow(r / rows, 1.5);
-      const t1 = Math.pow((r + 1) / rows, 1.5);
-      const y0 = wallH + t0 * floorH;
-      const y1 = wallH + t1 * floorH;
-      const cols = 10;
-      for (let c = -cols; c < cols; c++) {
-        const w0 = (W * 0.45) + t0 * W * 1.1;
-        const w1 = (W * 0.45) + t1 * W * 1.1;
-        const x0l = W / 2 + (c / cols) * w0;
-        const x0r = W / 2 + ((c + 1) / cols) * w0;
-        const x1l = W / 2 + (c / cols) * w1;
-        const x1r = W / 2 + ((c + 1) / cols) * w1;
-        const parity = (Math.floor(r + scroll) + c + 100) % 2;
-        if (waxTimer > 0) {
-          ctx.fillStyle = parity === 0 ? '#2b5e4c' : '#e6f5ee';
-        } else {
-          ctx.fillStyle = parity === 0 ? '#1f4236' : '#e6d8bd';
-        }
-        ctx.beginPath();
-        ctx.moveTo(x0l, y0); ctx.lineTo(x0r, y0);
-        ctx.lineTo(x1r, y1); ctx.lineTo(x1l, y1);
-        ctx.closePath();
-        ctx.fill();
-      }
+    const floorGrad = ctx.createLinearGradient(0, wallH, 0, H);
+    if (waxTimer > 0) {
+      floorGrad.addColorStop(0, '#1f4539');
+      floorGrad.addColorStop(1, '#2d5e4e');
+    } else {
+      floorGrad.addColorStop(0, '#1b352c');
+      floorGrad.addColorStop(1, '#284a3e');
+    }
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, wallH, W, floorH);
+
+    // 奥から手前へ滑らかに流れる細い横線（目地）だけを描画
+    const rows = 7;
+    const scrollOffset = (dist * 0.6) % 1;
+    ctx.strokeStyle = waxTimer > 0
+      ? 'rgba(220, 245, 235, 0.22)'
+      : 'rgba(212, 166, 86, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r <= rows; r++) {
+      const t = Math.pow((r + scrollOffset) / rows, 1.7);
+      const y = wallH + t * floorH;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // 奥行きを表す縦の目地ライン
+    const cols = 6;
+    ctx.strokeStyle = 'rgba(212, 166, 86, 0.10)';
+    for (let c = -cols; c <= cols; c++) {
+      const xTop = W / 2 + (c / cols) * (W * 0.45);
+      const xBot = W / 2 + (c / cols) * (W * 1.35);
+      ctx.beginPath();
+      ctx.moveTo(xTop, wallH);
+      ctx.lineTo(xBot, H);
+      ctx.stroke();
     }
 
     // Ambient pendant light cones
