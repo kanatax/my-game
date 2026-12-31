@@ -13,6 +13,7 @@
     --accent: #e07a5f;
     --accent-hover: #d1664a;
     --gold: #d4a336;
+    --danger: #5c6b73;
   }
 
   * {
@@ -56,6 +57,7 @@
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
+    align-items: center;
   }
 
   .pill {
@@ -82,6 +84,20 @@
   .pill .value {
     font-size: 16px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .combo-pill {
+    background: rgba(224, 122, 95, 0.9);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.6);
+    opacity: 0;
+    transform: scale(0.9);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .combo-pill.active {
+    opacity: 1;
+    transform: scale(1);
   }
 
   .boost-bar-wrap {
@@ -133,7 +149,7 @@
     justify-content: center;
     padding: 20px;
     z-index: 20;
-    background: rgba(235, 242, 248, 0.22);
+    background: rgba(235, 242, 248, 0.24);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     transition: opacity 0.25s ease;
@@ -145,7 +161,7 @@
   }
 
   .card {
-    background: rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.95);
@@ -218,7 +234,8 @@
     background: rgba(44, 62, 80, 0.05);
     padding: 10px 14px;
     border-radius: 12px;
-    line-height: 1.6;
+    line-height: 1.7;
+    text-align: left;
   }
 
   .stats-grid {
@@ -344,13 +361,17 @@
       <span class="value" id="hudShards" style="color: var(--gold);">0</span>
     </div>
     <div class="pill">
-      <span class="label">追い風</span>
+      <span class="label">速度</span>
       <div class="boost-bar-wrap">
         <div class="boost-bar" id="boostBar"></div>
       </div>
     </div>
+    <div class="pill combo-pill" id="comboPill">
+      <span id="comboText">リング x1</span>
+    </div>
   </div>
   <div class="hud-group">
+    <button class="icon-btn" id="pauseBtn" title="一時停止 (P / Esc)">⏸</button>
     <button class="icon-btn" id="soundBtn" title="音のオン/オフ">🔊</button>
   </div>
 </div>
@@ -360,8 +381,8 @@
   <div class="card">
     <h1>風乗りの紙飛行機</h1>
     <p class="subtitle">
-      上昇気流と追い風をつかまえて、<br>
-      移り変わる空の彼方まで遠く滑空しよう。
+      カラスや向かい風をかわしながら、<br>
+      上昇気流と追い風リングをつないで遠くへ飛ぼう。
     </p>
     <div class="actions-row" style="margin-bottom: 12px;">
       <button class="btn-primary" id="startBtn">空へ飛ばす</button>
@@ -371,8 +392,26 @@
     </div>
     <div class="controls-hint">
       <strong>操作方法</strong><br>
-      長押し（マウス / タッチ / スペース / ↑ / W）：機首を上げて上昇<br>
-      離す：ゆるやかに降下して加速
+      ・長押し（マウス / タッチ / スペース / ↑ / W）：上昇<br>
+      ・離す：降下して加速（速度が落ちると失速します）<br>
+      ・一時停止：右上の ⏸ ボタン または <strong>P / Esc</strong> キー
+    </div>
+  </div>
+</div>
+
+<!-- Pause Overlay -->
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="card" style="max-width: 340px;">
+    <h1 style="font-size: 24px; margin-bottom: 10px;">一時停止中</h1>
+    <p class="subtitle" style="margin-bottom: 20px;">
+      現在の距離: <strong id="pauseDist">0 m</strong>
+    </p>
+    <div class="actions-row" style="flex-direction: column; width: 100%;">
+      <button class="btn-primary" id="resumeBtn" style="width: 100%;">再開する</button>
+      <div style="display: flex; gap: 10px; width: 100%; justify-content: center; margin-top: 6px;">
+        <button class="btn-secondary" id="pauseRetryBtn" style="flex: 1;">最初から</button>
+        <button class="btn-secondary" id="pauseTitleBtn" style="flex: 1;">タイトル</button>
+      </div>
     </div>
   </div>
 </div>
@@ -422,12 +461,21 @@
   const hudDist = document.getElementById('hudDist');
   const hudShards = document.getElementById('hudShards');
   const boostBar = document.getElementById('boostBar');
+  const comboPill = document.getElementById('comboPill');
+  const comboText = document.getElementById('comboText');
+  const pauseBtn = document.getElementById('pauseBtn');
   const soundBtn = document.getElementById('soundBtn');
 
   const titleOverlay = document.getElementById('titleOverlay');
   const titleBest = document.getElementById('titleBest');
   const titleShards = document.getElementById('titleShards');
   const startBtn = document.getElementById('startBtn');
+
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const pauseDist = document.getElementById('pauseDist');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const pauseRetryBtn = document.getElementById('pauseRetryBtn');
+  const pauseTitleBtn = document.getElementById('pauseTitleBtn');
 
   const resultOverlay = document.getElementById('resultOverlay');
   const newRecordBadge = document.getElementById('newRecordBadge');
@@ -440,7 +488,7 @@
   const toTitleBtn = document.getElementById('toTitleBtn');
 
   // Persistent Save Data
-  const SAVE_KEY = 'paper_plane_wind_save_v1';
+  const SAVE_KEY = 'paper_plane_wind_save_v2';
   const defaultSave = {
     bestDist: 0,
     shards: 0,
@@ -518,8 +566,13 @@
     playTone(587.33, 880, 0.14, 'triangle', 0.07);
   }
 
-  function playBoostSound() {
-    playTone(260, 520, 0.28, 'sine', 0.08);
+  function playBoostSound(combo = 1) {
+    const base = 260 + Math.min(combo, 6) * 35;
+    playTone(base, base * 1.9, 0.28, 'sine', 0.08);
+  }
+
+  function playHitSound() {
+    playTone(210, 85, 0.22, 'sawtooth', 0.06);
   }
 
   function playLandSound() {
@@ -561,7 +614,7 @@
   resize();
 
   // Game State
-  let mode = 'title'; // 'title' | 'playing' | 'result'
+  let mode = 'title'; // 'title' | 'playing' | 'paused' | 'result'
   let isHolding = false;
   let lastTime = 0;
 
@@ -570,8 +623,11 @@
   let worldTime = 0;
   let distance = 0;
   let runShards = 0;
-  let boostEnergy = 1;
   let shakeTime = 0;
+  let ringCombo = 0;
+  let comboTimer = 0;
+  let hitCooldown = 0;
+  let floatTexts = [];
 
   const plane = {
     x: 0,
@@ -586,8 +642,10 @@
   let shards = [];
   let rings = [];
   let thermals = [];
+  let headwinds = [];
+  let crows = [];
   let particles = [];
-  let birds = [];
+  let bgBirds = [];
 
   let nextSpawnX = 0;
 
@@ -596,7 +654,7 @@
     {
       key: 'lift',
       name: '翼のしなり',
-      desc: '滑空の揚力アップ（落ちにくくなる）',
+      desc: '滑空の揚力アップ（失速しにくくなる）',
       max: 5,
       cost: (lv) => 12 + lv * 16
     },
@@ -616,6 +674,41 @@
     }
   ];
 
+  // Pause Functions
+  function togglePause() {
+    if (mode === 'playing') {
+      mode = 'paused';
+      isHolding = false;
+      pauseDist.textContent = `${Math.floor(distance)} m`;
+      pauseOverlay.classList.remove('hidden');
+      pauseBtn.textContent = '▶';
+      pauseBtn.title = '再開 (P / Esc)';
+    } else if (mode === 'paused') {
+      mode = 'playing';
+      lastTime = 0;
+      pauseOverlay.classList.add('hidden');
+      pauseBtn.textContent = '⏸';
+      pauseBtn.title = '一時停止 (P / Esc)';
+    }
+  }
+
+  pauseBtn.addEventListener('click', togglePause);
+  resumeBtn.addEventListener('click', togglePause);
+  pauseRetryBtn.addEventListener('click', () => {
+    pauseOverlay.classList.add('hidden');
+    pauseBtn.textContent = '⏸';
+    startGame();
+  });
+  pauseTitleBtn.addEventListener('click', () => {
+    mode = 'title';
+    isHolding = false;
+    hud.style.display = 'none';
+    pauseOverlay.classList.add('hidden');
+    pauseBtn.textContent = '⏸';
+    updateTitleUI();
+    titleOverlay.classList.remove('hidden');
+  });
+
   // Input Handling
   function setHolding(state) {
     isHolding = state;
@@ -623,6 +716,13 @@
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (mode === 'playing' || mode === 'paused') {
+        e.preventDefault();
+        togglePause();
+      }
+      return;
+    }
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       if (mode === 'playing') setHolding(true);
@@ -669,8 +769,7 @@
   ];
 
   function getSkyPalette() {
-    // Cycle slowly with distance (every ~1200m)
-    const phase = ((distance / 420) % SKY_PALETTES.length + SKY_PALETTES.length) % SKY_PALETTES.length;
+    const phase = ((distance / 360) % SKY_PALETTES.length + SKY_PALETTES.length) % SKY_PALETTES.length;
     const i0 = Math.floor(phase);
     const i1 = (i0 + 1) % SKY_PALETTES.length;
     const t = phase - i0;
@@ -699,9 +798,9 @@
         alpha: 0.45 + Math.random() * 0.35
       });
     }
-    birds = [];
+    bgBirds = [];
     for (let i = 0; i < 5; i++) {
-      birds.push({
+      bgBirds.push({
         x: Math.random() * width,
         y: 80 + Math.random() * (groundY * 0.4),
         speed: 30 + Math.random() * 30,
@@ -725,40 +824,55 @@
     mode = 'playing';
     isHolding = false;
     titleOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
     resultOverlay.classList.add('hidden');
     hud.style.display = 'flex';
+    pauseBtn.textContent = '⏸';
+    pauseBtn.title = '一時停止 (P / Esc)';
 
     cameraX = 0;
     distance = 0;
     runShards = 0;
-    boostEnergy = 1;
     shakeTime = 0;
+    ringCombo = 0;
+    comboTimer = 0;
+    hitCooldown = 0;
+    floatTexts = [];
+    comboPill.classList.remove('active');
 
-    const launchBonus = save.upgrades.launch * 42;
+    const launchBonus = save.upgrades.launch * 38;
     plane.x = 0;
     plane.y = groundY - Math.min(240, height * 0.42);
-    plane.vx = 380 + launchBonus;
-    plane.vy = -50;
-    plane.angle = -0.12;
+    plane.vx = 360 + launchBonus;
+    plane.vy = -40;
+    plane.angle = -0.1;
     plane.trail = [];
 
     shards = [];
     rings = [];
     thermals = [];
+    headwinds = [];
+    crows = [];
     particles = [];
     nextSpawnX = 480;
 
-    // Pre-spawn ahead
     for (let i = 0; i < 6; i++) spawnSegment();
   }
 
+  function addFloatText(x, y, text, color) {
+    floatTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  }
+
   function spawnSegment() {
-    const gap = 360 + Math.random() * 200;
+    const segDist = nextSpawnX / 20;
+    // Gradually increase difficulty with distance
+    const difficulty = Math.min(1, segDist / 700);
+    const gap = 360 + Math.random() * 190;
     const baseX = nextSpawnX;
     nextSpawnX += gap;
 
     // Shards arc
-    if (Math.random() < 0.82) {
+    if (Math.random() < 0.78) {
       const arcY = 90 + Math.random() * (groundY - 210);
       const count = 3 + Math.floor(Math.random() * 3);
       for (let i = 0; i < count; i++) {
@@ -772,23 +886,49 @@
     }
 
     // Wind boost ring
-    if (Math.random() < 0.58) {
+    if (Math.random() < 0.56) {
       rings.push({
-        x: baseX + 120 + Math.random() * 140,
+        x: baseX + 110 + Math.random() * 140,
         y: 100 + Math.random() * (groundY - 210),
         used: false,
         pulse: Math.random() * Math.PI * 2
       });
     }
 
-    // Thermal updraft
-    if (Math.random() < 0.46) {
+    // Thermal updraft (slightly rarer further out)
+    if (Math.random() < lerp(0.46, 0.28, difficulty)) {
       thermals.push({
         x: baseX + 60 + Math.random() * 200,
-        width: 90 + Math.random() * 60,
-        strength: 260 + Math.random() * 110,
+        width: 82 + Math.random() * 52,
+        strength: 240 + Math.random() * 90,
         phase: Math.random() * Math.PI * 2
       });
+    }
+
+    // Headwind zone (obstacle that slows you down & pushes slightly down)
+    if (segDist > 40 && Math.random() < lerp(0.18, 0.44, difficulty)) {
+      headwinds.push({
+        x: baseX + 160 + Math.random() * 180,
+        y: 80 + Math.random() * (groundY - 220),
+        w: 110 + Math.random() * 70,
+        h: 90 + Math.random() * 50,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Crows (flying hazard)
+    if (segDist > 25 && Math.random() < lerp(0.28, 0.72, difficulty)) {
+      const crowCount = Math.random() < difficulty * 0.5 ? 2 : 1;
+      for (let i = 0; i < crowCount; i++) {
+        crows.push({
+          x: baseX + 220 + Math.random() * 220 + i * 70,
+          y: 75 + Math.random() * (groundY - 150),
+          speed: 75 + Math.random() * 55 + difficulty * 45,
+          wing: Math.random() * Math.PI * 2,
+          bob: Math.random() * Math.PI * 2,
+          hit: false
+        });
+      }
     }
   }
 
@@ -878,12 +1018,15 @@
 
   // Update Loop
   function update(dt) {
+    if (mode === 'paused') return;
+
     worldTime += dt;
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (hitCooldown > 0) hitCooldown = Math.max(0, hitCooldown - dt);
 
-    // Move decorative birds
-    birds.forEach((b) => {
+    // Move decorative distant birds
+    bgBirds.forEach((b) => {
       b.x -= b.speed * dt * (mode === 'playing' ? 1.5 : 0.7);
       b.wing += dt * 5.2;
       if (b.x < -60) {
@@ -893,7 +1036,6 @@
     });
 
     if (mode !== 'playing') {
-      // Gentle idle glide on title screen
       cameraX += 70 * dt;
       return;
     }
@@ -902,35 +1044,59 @@
     const launchLv = save.upgrades.launch;
     const magnetLv = save.upgrades.magnet;
 
-    // Flight Physics (tuned for responsive climb & gentle glide)
-    const gravity = Math.max(70, 180 - liftLv * 18);
-    const targetAngle = isHolding ? -0.52 : 0.24;
-    const turnRate = isHolding ? 5.2 : 3.2;
+    // Combo decay
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) {
+        ringCombo = 0;
+        comboPill.classList.remove('active');
+      }
+    }
+
+    // Flight Physics (balanced: diving builds speed, holding up drains speed)
+    const gravity = Math.max(120, 215 - liftLv * 16);
+    const targetAngle = isHolding ? -0.5 : 0.28;
+    const turnRate = isHolding ? 5.0 : 3.4;
     plane.angle += (targetAngle - plane.angle) * Math.min(1, turnRate * dt);
 
-    // Dive builds speed; climbing gently trades speed for altitude
-    const speedChange = Math.sin(plane.angle) * 240;
+    // Diving accelerates; climbing noticeably trades speed for altitude
+    const speedChange = Math.sin(plane.angle) * 285;
     plane.vx += speedChange * dt;
 
-    // Lighter air drag so holding up doesn't stall easily
-    const drag = Math.max(0.02, (isHolding ? 0.09 : 0.05) - liftLv * 0.006);
+    // Air drag (slightly stronger when climbing so you can't hold forever)
+    const drag = Math.max(0.03, (isHolding ? 0.16 : 0.055) - liftLv * 0.008);
     plane.vx -= plane.vx * drag * dt;
 
-    // Minimum stall speed raised slightly for steadier flight
-    plane.vx = Math.max(190, Math.min(680, plane.vx));
+    // Stall threshold
+    plane.vx = Math.max(130, Math.min(680, plane.vx));
 
-    // Vertical velocity influenced by glide angle & gravity (FIXED sign)
-    const glideLift = Math.sin(plane.angle) * plane.vx * 1.1;
-    plane.vy = lerp(plane.vy, glideLift + gravity * 0.28, Math.min(1, dt * 5.5));
+    // Vertical velocity (FIXED sign: negative angle = up)
+    // Lift weakens when speed drops below ~220 (stall feel)
+    const speedFactor = Math.max(0.32, Math.min(1.15, (plane.vx - 90) / 220));
+    const glideLift = Math.sin(plane.angle) * plane.vx * 1.05 * speedFactor;
+    plane.vy = lerp(plane.vy, glideLift + gravity * 0.36, Math.min(1, dt * 5.2));
 
     // Thermal updrafts
     let inThermal = false;
     thermals.forEach((th) => {
       const dx = Math.abs(plane.x - th.x);
       if (dx < th.width * 0.55) {
-        plane.vy -= th.strength * dt * 2.2;
-        boostEnergy = Math.min(1, boostEnergy + dt * 0.45);
+        plane.vy -= th.strength * dt * 2.1;
+        plane.vx = Math.min(680, plane.vx + 22 * dt);
         inThermal = true;
+      }
+    });
+
+    // Headwind zones (obstacle)
+    headwinds.forEach((hw) => {
+      if (
+        plane.x > hw.x - hw.w * 0.5 &&
+        plane.x < hw.x + hw.w * 0.5 &&
+        plane.y > hw.y - hw.h * 0.5 &&
+        plane.y < hw.y + hw.h * 0.5
+      ) {
+        plane.vx = Math.max(130, plane.vx - 210 * dt);
+        plane.vy += 120 * dt;
       }
     });
 
@@ -953,7 +1119,7 @@
     if (plane.trail.length > 26) plane.trail.shift();
 
     // Spawn ahead
-    while (nextSpawnX < plane.x + width + 400) {
+    while (nextSpawnX < plane.x + width + 450) {
       spawnSegment();
     }
 
@@ -975,13 +1141,12 @@
       if (dist < 28) {
         s.collected = true;
         runShards += 1;
-        boostEnergy = Math.min(1, boostEnergy + 0.12);
         playShardSound();
         spawnParticles(s.x, s.y, '#f2c96b', 7, 100);
       }
     });
 
-    // Wind Boost Rings
+    // Wind Boost Rings (with Combo!)
     rings.forEach((r) => {
       r.pulse += dt * 3;
       if (r.used) return;
@@ -989,14 +1154,55 @@
       const dy = plane.y - r.y;
       if (Math.abs(dx) < 30 && Math.abs(dy) < 56) {
         r.used = true;
-        plane.vx = Math.min(720, plane.vx + 170 + launchLv * 26);
-        plane.vy -= 95;
-        boostEnergy = 1;
-        shakeTime = 0.16;
-        playBoostSound();
+        ringCombo += 1;
+        comboTimer = 6.5;
+        const bonusShards = Math.min(ringCombo, 5);
+        runShards += bonusShards;
+
+        plane.vx = Math.min(720, plane.vx + 165 + launchLv * 26);
+        plane.vy -= 85;
+        shakeTime = 0.14;
+        playBoostSound(ringCombo);
         spawnParticles(r.x, r.y, '#ffffff', 14, 150);
+        addFloatText(r.x, r.y - 30, `追い風 x${ringCombo} (+${bonusShards})`, '#e07a5f');
+
+        comboText.textContent = `リング x${ringCombo}`;
+        comboPill.classList.add('active');
       }
     });
+
+    // Crows (flying obstacles)
+    crows.forEach((c) => {
+      c.x -= c.speed * dt;
+      c.wing += dt * 9.5;
+      c.bob += dt * 3.2;
+      const cy = c.y + Math.sin(c.bob) * 18;
+
+      if (!c.hit && hitCooldown <= 0) {
+        const dx = plane.x - c.x;
+        const dy = plane.y - cy;
+        if (Math.hypot(dx, dy) < 28) {
+          c.hit = true;
+          hitCooldown = 0.55;
+          plane.vx = Math.max(130, plane.vx - 155);
+          plane.vy += 155;
+          ringCombo = 0;
+          comboTimer = 0;
+          comboPill.classList.remove('active');
+          shakeTime = 0.28;
+          playHitSound();
+          spawnParticles(c.x, cy, '#3a4248', 12, 130);
+          addFloatText(plane.x, plane.y - 26, '衝突！減速', '#3a4248');
+        }
+      }
+    });
+
+    // Floating texts
+    floatTexts.forEach((f) => {
+      f.y -= 42 * dt;
+      f.life -= dt;
+    });
+    floatTexts = floatTexts.filter((f) => f.life > 0);
 
     // Update particles
     particles.forEach((p) => {
@@ -1012,14 +1218,13 @@
     shards = shards.filter((s) => s.x > cutoff && !s.collected);
     rings = rings.filter((r) => r.x > cutoff);
     thermals = thermals.filter((t) => t.x + t.width > cutoff);
-
-    // Decay boost meter smoothly
-    boostEnergy = Math.max(0, boostEnergy - dt * 0.12);
+    headwinds = headwinds.filter((h) => h.x + h.w > cutoff);
+    crows = crows.filter((c) => c.x > cutoff);
 
     // HUD Update
     hudDist.textContent = `${Math.floor(distance)} m`;
     hudShards.textContent = runShards;
-    boostBar.style.width = `${Math.round(Math.min(1, (plane.vx - 190) / 440) * 100)}%`;
+    boostBar.style.width = `${Math.round(Math.min(1, Math.max(0, (plane.vx - 130) / 480)) * 100)}%`;
 
     // Ground landing
     if (plane.y >= groundY - 12) {
@@ -1059,10 +1264,58 @@
     ctx.fill();
   }
 
+  function drawCrow(sx, sy, wingPhase, alpha) {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.globalAlpha = alpha;
+    const flap = Math.sin(wingPhase) * 11;
+
+    // Body
+    ctx.fillStyle = '#2d3436';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 15, 7, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beak (facing left towards player)
+    ctx.fillStyle = '#d4a336';
+    ctx.beginPath();
+    ctx.moveTo(-14, -2);
+    ctx.lineTo(-24, 2);
+    ctx.lineTo(-14, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Wings
+    ctx.strokeStyle = '#1e2426';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, -2);
+    ctx.quadraticCurveTo(6, -16 + flap, 18, -6 + flap * 1.1);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(2, -1);
+    ctx.quadraticCurveTo(10, -12 + flap * 0.7, 22, -2 + flap * 0.8);
+    ctx.stroke();
+
+    // Eye
+    ctx.fillStyle = '#f5f6fa';
+    ctx.beginPath();
+    ctx.arc(-9, -2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawPaperPlane(x, y, angle) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+
+    if (hitCooldown > 0 && Math.floor(worldTime * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.5;
+    }
 
     // Subtle soft shadow
     ctx.fillStyle = 'rgba(44, 62, 80, 0.14)';
@@ -1116,7 +1369,7 @@
 
     ctx.save();
     if (shakeTime > 0) {
-      const s = shakeTime * 22;
+      const s = shakeTime * 24;
       ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
     }
 
@@ -1147,10 +1400,10 @@
       drawCloud(cx, c.y, c.scale, c.alpha);
     });
 
-    // Distant birds
-    ctx.strokeStyle = 'rgba(44, 62, 80, 0.35)';
+    // Distant background birds
+    ctx.strokeStyle = 'rgba(44, 62, 80, 0.32)';
     ctx.lineWidth = 1.6;
-    birds.forEach((b) => {
+    bgBirds.forEach((b) => {
       const flap = Math.sin(b.wing) * 5 * b.scale;
       ctx.beginPath();
       ctx.moveTo(b.x - 9 * b.scale, b.y + flap);
@@ -1175,12 +1428,11 @@
       if (sx < -th.width || sx > width + th.width) return;
 
       const grad = ctx.createLinearGradient(sx, groundY, sx, 60);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
       grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(sx - th.width * 0.5, 60, th.width, groundY - 60);
 
-      // Animated wind streaks
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.lineWidth = 2;
       for (let i = -1; i <= 1; i++) {
@@ -1192,6 +1444,32 @@
         ctx.lineTo(lx, ly - 32);
         ctx.stroke();
       }
+    });
+
+    // Headwind zones (muted slate-grey gust rectangles)
+    headwinds.forEach((hw) => {
+      const sx = hw.x - cameraX;
+      if (sx + hw.w * 0.5 < -20 || sx - hw.w * 0.5 > width + 20) return;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(72, 88, 102, 0.18)';
+      ctx.beginPath();
+      ctx.roundRect(sx - hw.w * 0.5, hw.y - hw.h * 0.5, hw.w, hw.h, 18);
+      ctx.fill();
+
+      // Left-blowing wind streaks
+      ctx.strokeStyle = 'rgba(72, 88, 102, 0.45)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const ly = hw.y - hw.h * 0.34 + i * (hw.h * 0.22);
+        const progress = ((worldTime * 1.4 + hw.phase + i * 0.27) % 1);
+        const lx = sx + hw.w * 0.45 - progress * hw.w * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx - 26, ly);
+        ctx.stroke();
+      }
+      ctx.restore();
     });
 
     // Boost Rings
@@ -1251,8 +1529,16 @@
       ctx.restore();
     });
 
+    // Crows
+    crows.forEach((c) => {
+      const sx = c.x - cameraX;
+      if (sx < -50 || sx > width + 50) return;
+      const sy = c.y + Math.sin(c.bob) * 18;
+      drawCrow(sx, sy, c.wing, c.hit ? 0.35 : 1);
+    });
+
     // Plane trail
-    if (plane.trail.length > 2 && mode === 'playing') {
+    if (plane.trail.length > 2 && (mode === 'playing' || mode === 'paused')) {
       ctx.lineCap = 'round';
       for (let i = 1; i < plane.trail.length; i++) {
         const p0 = plane.trail[i - 1];
@@ -1270,7 +1556,7 @@
     }
 
     // Plane
-    if (mode === 'playing') {
+    if (mode === 'playing' || mode === 'paused') {
       drawPaperPlane(plane.x - cameraX, plane.y, plane.angle);
     } else if (mode === 'title') {
       const demoY = groundY * 0.36 + Math.sin(worldTime * 2) * 18;
@@ -1285,6 +1571,17 @@
       ctx.beginPath();
       ctx.arc(p.x - cameraX, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Floating Texts
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 14px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
+    floatTexts.forEach((f) => {
+      const alpha = Math.max(0, f.life / f.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x - cameraX, f.y);
     });
     ctx.globalAlpha = 1;
 
