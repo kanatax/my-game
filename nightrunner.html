@@ -898,61 +898,97 @@
         };
 
         // ランダムではなく、決まった順番でパルクールチャンクをループ連結
+        // 距離（startX）に応じて難易度 Tier (Lv.1〜4) が上昇し、難しいキャラコンを要求
+        const tier = startX < 2500 ? 1 : (startX < 5000 ? 2 : (startX < 8000 ? 3 : 4));
         const pattern = chunkIndex % 5;
         chunkIndex++;
         const clampedBase = Math.max(-130, Math.min(80, baseDy));
 
         if (pattern === 0) {
-          // チャンクA：ゆとりのある屋上ダッシュ + 看板スライディング
-          const gap = 120;
+          // チャンクA：屋上ダッシュ + 看板スライディング（高Tierでは連続コンボに）
+          const gap = 120 + (tier - 1) * 18;
           const dy = Math.max(-120, Math.min(60, clampedBase - 25));
           addPlat(gap, 980, dy, false, dy, 'rooftop');
           addHighObs(gap + 280, dy, 165, 50, 42, 'neon');
           addOrb(gap + 362, dy - 18, 0.2);
-          addLowObs(gap + 720, dy, 38, 38, 'ac');
-          addOrb(gap + 739, dy - 95, 0.8);
+          if (tier >= 2) {
+            // スライド直後にジャンプを要求
+            addLowObs(gap + 560, dy, 38, 40, 'ac');
+            addOrb(gap + 579, dy - 98, 0.5);
+          }
+          addLowObs(gap + 720 + (tier >= 3 ? 40 : 0), dy, 38, 38, 'ac');
+          addOrb(gap + 739 + (tier >= 3 ? 40 : 0), dy - 95, 0.8);
+          if (tier >= 4) {
+            // さらに直後に頭上看板でスライドキャンセルを要求
+            addHighObs(gap + 840, dy, 120, 52, 40, 'pipe');
+          }
           generatedUntilX = startX + gap + 980;
           lastEndDy = dy;
         } else if (pattern === 1) {
-          // チャンクB：電線グラインド区間（着地後の余白を広めに）
-          const wireLen = 620;
+          // チャンクB：電線グラインド区間（高Tierでは電線2連や着地直後の障害物）
+          const wireLen = tier >= 3 ? 520 : 620;
           const endDy = Math.max(-140, Math.min(60, clampedBase - 35));
           addWire(60, clampedBase - 15, 60 + wireLen, endDy - 15, 44);
           addOrb(60 + wireLen * 0.5, (clampedBase + endDy) * 0.5 - 2, 0.6);
-          addPlat(60 + wireLen + 45, 660, endDy, false, endDy, 'rooftop');
-          generatedUntilX = startX + 60 + wireLen + 705;
+          if (tier >= 4) {
+            // 電線から電線への空中乗り継ぎ
+            addWire(60 + wireLen + 110, endDy - 35, 60 + wireLen + 530, endDy - 15, 36);
+            addPlat(60 + wireLen + 575, 560, endDy, false, endDy, 'rooftop');
+            addHighObs(60 + wireLen + 740, endDy, 140, 50, 42, 'neon');
+            generatedUntilX = startX + 60 + wireLen + 1135;
+          } else {
+            addPlat(60 + wireLen + 45, 660, endDy, false, endDy, 'rooftop');
+            if (tier >= 2) {
+              addLowObs(60 + wireLen + 260, endDy, 38, 40, 'crate');
+            }
+            generatedUntilX = startX + 60 + wireLen + 705;
+          }
           lastEndDy = endDy;
         } else if (pattern === 2) {
-          // チャンクC：スロープ急降下 + 余裕のある着地
-          const gap = 110;
+          // チャンクC：スロープ急降下 + 着地後のタイミングアクション
+          const gap = 110 + (tier - 1) * 16;
           const endDy = Math.min(110, clampedBase + 85);
           addPlat(gap, 720, clampedBase, true, endDy, 'slope');
           addOrb(gap + 360, (clampedBase + endDy) * 0.5 - 40, 0.5);
           addPlat(gap + 720, 680, endDy, false, endDy, 'street');
+          if (tier >= 3) {
+            addHighObs(gap + 860, endDy, 140, 52, 42, 'neon');
+          }
           addLowObs(gap + 1080, endDy, 40, 40, 'crate');
           addOrb(gap + 1100, endDy - 95, 1.1);
           generatedUntilX = startX + gap + 1400;
           lastEndDy = endDy;
         } else if (pattern === 3) {
-          // チャンクD：リズムよく滑るネオン看板区間
-          const gap = 130;
+          // チャンクD：リズムよく滑るネオン看板区間（高Tierでは間にジャンプを挟む）
+          const gap = 130 + (tier - 1) * 18;
           const dy = Math.max(-110, Math.min(60, clampedBase));
           addPlat(gap, 1140, dy, false, dy, 'bridge');
           addHighObs(gap + 240, dy, 160, 52, 42, 'pipe');
           addOrb(gap + 320, dy - 18, 0.3);
+          if (tier >= 2) {
+            // スライド → 即ジャンプ → スライド
+            addLowObs(gap + 520, dy, 38, 40, 'ac');
+            addOrb(gap + 539, dy - 96, 0.6);
+          }
           addHighObs(gap + 740, dy, 160, 52, 42, 'neon');
           addOrb(gap + 820, dy - 18, 0.9);
+          if (tier >= 4) {
+            addLowObs(gap + 990, dy, 38, 42, 'crate');
+          }
           generatedUntilX = startX + gap + 1140;
           lastEndDy = dy;
         } else {
-          // チャンクE：ハイスピードジャンプ & ステップ屋上
-          const gap1 = 120;
+          // チャンクE：ハイスピードジャンプ & ステップ屋上（高Tierではワイドギャップ）
+          const gap1 = 120 + (tier - 1) * 26;
           const dy1 = Math.max(-130, clampedBase - 30);
           addPlat(gap1, 580, dy1, false, dy1, 'rooftop');
           addOrb(gap1 + 290, dy1 - 48, 0.4);
-          const gap2 = 135;
+          const gap2 = 135 + (tier - 1) * 26;
           const dy2 = Math.min(70, dy1 + 40);
           addPlat(gap1 + 580 + gap2, 640, dy2, false, dy2, 'rooftop');
+          if (tier >= 3) {
+            addHighObs(gap1 + 580 + gap2 + 120, dy2, 130, 50, 42, 'pipe');
+          }
           addLowObs(gap1 + 580 + gap2 + 340, dy2, 38, 38, 'ac');
           addOrb(gap1 + 580 + gap2 + 359, dy2 - 96, 1.2);
           generatedUntilX = startX + gap1 + 580 + gap2 + 640;
@@ -1176,21 +1212,30 @@
         }
       });
 
-      // タッチ／スワイプ操作（24pxのレスポンシブ下スワイプ判定）
+      // タッチ／スワイプ操作（スライド中に上スワイプで即ジャンプ対応）
+      let didSwipeAction = false;
       canvas.addEventListener('touchstart', (e) => {
         if (gameState !== 'playing') return;
         const t = e.changedTouches[0];
         touchId = t.identifier;
         touchStartY = t.clientY;
+        didSwipeAction = false;
       }, { passive: true });
 
       canvas.addEventListener('touchmove', (e) => {
         if (gameState !== 'playing' || touchStartY === null) return;
         for (const t of e.changedTouches) {
           if (t.identifier === touchId) {
-            if (t.clientY - touchStartY > 24) {
+            const dy = t.clientY - touchStartY;
+            if (dy > 24 && !didSwipeAction) {
               triggerSlideDown();
-              touchStartY = null;
+              didSwipeAction = true;
+              touchStartY = t.clientY;
+            } else if (dy < -24) {
+              releaseSlide();
+              triggerJump();
+              didSwipeAction = true;
+              touchStartY = t.clientY;
             }
           }
         }
@@ -1200,21 +1245,39 @@
         if (gameState !== 'playing') return;
         for (const t of e.changedTouches) {
           if (t.identifier === touchId) {
-            if (touchStartY !== null) {
+            if (!didSwipeAction && touchStartY !== null) {
               triggerJump();
             }
             touchStartY = null;
             touchId = null;
+            didSwipeAction = false;
             releaseSlide();
           }
         }
       }, { passive: true });
 
       // 専用モバイルボタン
-      slideBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerSlideDown(); });
-      slideBtn.addEventListener('pointerup', (e) => { e.preventDefault(); releaseSlide(); });
-      slideBtn.addEventListener('pointerleave', releaseSlide);
-      jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerJump(); });
+      let slideBtnStartY = null;
+      slideBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        slideBtnStartY = e.clientY;
+        triggerSlideDown();
+      });
+      slideBtn.addEventListener('pointermove', (e) => {
+        if (slideBtnStartY === null) return;
+        if (slideBtnStartY - e.clientY > 24) {
+          slideBtnStartY = null;
+          releaseSlide();
+          triggerJump();
+        }
+      });
+      slideBtn.addEventListener('pointerup', (e) => { e.preventDefault(); slideBtnStartY = null; releaseSlide(); });
+      slideBtn.addEventListener('pointerleave', () => { slideBtnStartY = null; releaseSlide(); });
+      jumpBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        releaseSlide();
+        triggerJump();
+      });
 
       // =========================================================================
       // 6. ゲーム進行（開始・リトライ・更新）
@@ -1543,7 +1606,8 @@
         progressText.textContent = `${meters}m`;
 
         const theme = getCurrentTheme();
-        hudZone.textContent = theme.name;
+        const lv = player.x < 2500 ? 1 : (player.x < 5000 ? 2 : (player.x < 8000 ? 3 : 4));
+        hudZone.textContent = `${theme.name}  [LV.${lv}]`;
       }
 
       // =========================================================================
